@@ -203,3 +203,100 @@ A class adds a sparse layer of defaults, natural ranges and the variant kinds it
 | **Foliage** | `needles` `none` | `leaves` `none` | `leaves` `none` | `leaves` `none` |
 
 Every natural class gives a range for the alien levers (`kids`, `angle`, `curl`, `gravity`, `light`), so "outside all of them" is a clean definition of an alien trait.
+
+## Output
+
+This section covers only what reaches the GPU and what it does with it. The page around the canvas is left out.
+
+### Layout
+
+Each canvas has its own WebGL 2 context: one for the tree, one for the cutting. Both come from `makeRenderer(canvas)` in `src/render/renderer.js`, with `antialias` and `stencil` on and `alpha` off. The renderer has four shader programs and draws everything from three small shared meshes plus a disc. Every branch segment and every foliage card is an **instance** of one of those meshes. No textures, images or framebuffers are used: bark detail is computed in the fragment shader.
+
+| Draws | Program | Shared mesh | Draw call | Instances |
+|---|---|---|---|---|
+| Bark | `BARK_VS` + `BARK_FS` | open cylinder: 2 rings of `S + 1` vertices, `S` sides (6–10, set in the panel) | `drawElementsInstanced`, triangles | one per segment |
+| Joint domes | `DOME_VS` + `BARK_FS` | low sphere, `S` sides × `max(4, round(0.6 S))` stacks | `drawElementsInstanced`, triangles | one per segment end, only when `wood.domes` is on |
+| Foliage | `FOL_VS` + `FOL_FS` | 10-vertex strip, 5 pairs along the card | `drawArraysInstanced`, triangle strip | one per needle, leaf or bud |
+| Ground | `G_VS` + `G_FS` | 50-vertex fan | `drawArrays` | one |
+
+The model reaches the GPU as world coordinates in centimetres, y up, with the trunk base at the origin.
+
+### Frame
+
+`upload()` runs only when the tree is rebuilt. A redraw happens only when something has changed. It sets uniforms and makes 2 to 7 draw calls. The minimum is ground and bark, with shadow, domes and foliage off:
+
+1. **Clear** colour, depth and stencil.
+2. **Ground disc** at height `gy` (the lowest point of the tree, or 0), radius `0.55 R`. Depth test off.
+3. **Shadow pass**, when ground shadow is on: bark, domes and foliage again, with `uFlat = 1`. Stencil `EQUAL 0`, `INCR` and alpha blending, so each ground pixel darkens once however many branches overlap above it.
+4. **Lit pass**: bark, domes and foliage with depth test and depth writes on.
+
+### Instance buffers
+
+`upload(scene, colourOf, texOf)` packs the model into one interleaved `Float32Array` per mesh (`STATIC_DRAW`). The highlight flag lives in its own `DYNAMIC_DRAW` buffer, so marking the cut branch rewrites one float per instance and leaves the geometry alone.
+
+**Bark**: 14 floats per segment.
+
+| Loc | Attribute | Floats | From the model |
+|---|---|---|---|
+| 1 | `iA` | 3 | segment start `s.a` |
+| 2 | `iB` | 3 | segment end `s.b` |
+| 3 | `iR` | 2 | radius at start and end, `s.ra`, `s.rb` |
+| 4 | `iC` | 3 | bark colour, `colourOf(s, D)` |
+| 5 | `iS` | 2 | distance along the axis at start and end, `s.sa`, `s.sb` (cm, the bark texture's v) |
+| 6 | `iX` | 1 | bark texture strength, `texOf(s)`: 0 on thin wood up to 1 on thick wood, halved for `smooth` |
+| 7 | `iH` | 1 | highlight, from the separate buffer |
+
+**Domes**: 12 floats per segment end, with the highlight buffer shared with bark.
+
+| Loc | Attribute | Floats | From the model |
+|---|---|---|---|
+| 1 | `iP` | 3 | segment end `s.b` |
+| 2 | `iT` | 3 | segment direction |
+| 3 | `iR` | 1 | end radius `s.rb` |
+| 4 | `iC` | 3 | bark colour |
+| 5 | `iS` | 1 | distance along the axis at the end, `s.sb` |
+| 6 | `iX` | 1 | bark texture strength |
+
+**Foliage**: 11 floats per card, with its own highlight buffer at location 6.
+
+| Loc | Attribute | Floats | From the model |
+|---|---|---|---|
+| 1 | `iP` | 3 | base point `f.b` |
+| 2 | `iT` | 3 | tip point `f.t` |
+| 3 | `iW` | 1 | width `f.w` (cm) |
+| 4 | `iC` | 3 | colour `f.c` |
+| 5 | `iK` | 1 | kind: 0 needle, 1 leaf, 2 bud |
+
+In bytes, that is 108 per segment (bark, dome and highlight together) and 48 per foliage card. At the foliage cap of 160,000 cards, the foliage buffers come to about 7.7 MB.
+
+### Uniforms
+
+| Uniform | Used by | Meaning |
+|---|---|---|
+| `uVP` | all | projection × view |
+| `uL` | bark, domes, foliage | sun direction, fixed: `normalize(-0.5, 0.75, 0.55)` |
+| `uFlat` | bark, domes, foliage | 1 in the shadow pass, 0 in the lit pass |
+| `uGy` | bark, domes, foliage | ground height the shadow is flattened onto |
+| `uShadow` | bark, foliage FS | shadow colour and alpha |
+| `uHl` | bark, foliage FS | highlight colour for the cut branch |
+| `uReview` | bark, foliage FS | 1 replaces colours with flat clay and green, so form reads clearly |
+| `uSky`, `uGnd` | bark FS | hemisphere light colours |
+| `uTexOn` | bark FS | bark map on or off |
+| `uKind` | bark FS | bark kind: 0 pine plates, 1 grey, 2 birch, 3 oak, 4 beech, 5 cherry, 6 plane |
+| `uExt` | bark VS | 0.45 without domes (tube ends overlap so bends show no gaps), 0 with domes |
+| `uDisc` | ground VS | disc centre x, z, radius, height |
+| `uHalf`, `uPx`, `uMin` | foliage VS | half the viewport in pixels, pixels per unit at depth 1, minimum half-width (0.5 × device pixel ratio) |
+
+### Shaders
+
+**Camera.** The eye orbits the centre of the tree's bounding sphere (radius `R`) at a distance that fits the sphere in view. Perspective runs from an 8° to a 50° field of view, set by the perspective slider. Below 0.03 it switches to orthographic. Near and far planes come from `R`. The device pixel ratio is capped at 2.
+
+**Bark tube** (`BARK_VS`). The vertex shader builds each tube's frame from its own axis: `T` is the segment direction, `N = normalize(cross(T, up))` and `B = cross(T, N)`. The ring vertex at angle `a` sits at `N cos a + B sin a` times the radius, which is interpolated from `iR.x` to `iR.y` along the tube. Domes use the same frame, so the bark carries on across a joint, and they sit at 0.992 of the radius to avoid z-fighting.
+
+**Planar shadow.** In the shadow pass, the same vertex shaders slide each vertex along the sun direction onto the plane `y = gy`. The fragment shaders then return `uShadow`, with no lighting. There's no shadow map.
+
+**Procedural bark** (`BARK_FS`). u runs round the stem and v is distance along the axis in centimetres, so the pattern keeps its size from trunk to twig. The stem holds a whole number of plates, `max(3, round(2πr / 1.1))`, and every noise is periodic in u, so the seam doesn't show. The building blocks are Voronoi edge distance (plates and furrows), Voronoi cell id (the plane tree's patches), periodic value noise (beech mottling) and jittered dashes (birch and cherry lenticels). `uKind` picks how they combine. Kinds 0 and 1 share the plate pattern; grey is weaker only because `iX` is halved.
+
+**Lighting.** Bark uses a hemisphere term (`mix(uGnd, uSky, n.y)`) plus warm Lambert from the sun. Cherry adds a tight highlight, `pow(df, 8)`. Foliage has no normals: a card is lit by how square it stands to the sun, `sqrt(1 − (dir · L)²)`, plus a little extra for cards pointing up.
+
+**Foliage ribbons** (`FOL_VS`). Each card is projected to the screen first. The vertex shader takes the base and tip into clip space and finds the card's direction in pixels. It then pushes the strip's two edges out perpendicular to that, in screen space, by a half-width of `max(w · uPx / clip.w · 0.5, uMin)`. A card is therefore never thinner than about one pixel at any zoom. The width along the card follows a profile per kind: a needle tapers (`1 − 0.75x`), a leaf swells and narrows (`sin(πx)^0.7`), and a bud rounds off (`1 − 0.5x²`). In the fragment shader needles get a pale base and a lighter dry tip, and leaves a brighter midrib.
