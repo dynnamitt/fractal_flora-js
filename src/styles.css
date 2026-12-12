@@ -1,9 +1,9 @@
 /* VOICE: a calm lab instrument, sibling of Bonsai Trunk Lab.
-   IDEA: a grafting bench: the whole tree, and a cutting held up beside it.
-   PICTURE: the orbiting WebGL tree fills the first screen; the stood-up cutting sits beside its measurements.
-   COLOUR and TYPE: paper and bark tones, needle green, gold for golden-ratio values, rose for the cut; IBM Plex Sans and Mono.
-   LAYOUT: sticky parameter rail on the left, tree canvas on the right, cutting and readout below. */
-:root{color-scheme:light dark;--bg:light-dark(#eceeea,#111714);--panel:light-dark(#f7f8f5,#1a221e);--ink:light-dark(#1c2420,#e6ebe7);--mute:light-dark(#5a665f,#98a59d);--line:light-dark(#cdd4ce,#2d3832);--gold:light-dark(#9a6a14,#e0ad4a);--cut:light-dark(#b8215a,#ff7aa9);--focus:light-dark(#2f6f8f,#6fb4d6);--track:light-dark(#d6dbd5,#2a342e);--canvas:light-dark(#f4f4ee,#0d1310);--warn:light-dark(#9a5b00,#f0a640);--alien:light-dark(#7a3fb0,#c69cff);--ok:light-dark(#2f6b3c,#7cc98d);--nat:light-dark(#a7b5a4,#4d6655)}
+   IDEA: a grafting bench: grow a species, read it, crossbreed it.
+   PICTURE: the orbiting WebGL tree fills the first screen.
+   COLOUR and TYPE: paper and bark tones, needle green, gold for golden-ratio values, rose for errors; IBM Plex Sans and Mono.
+   LAYOUT: sticky parameter rail on the left, tree canvas on the right, readout and crossbreeding below. */
+:root{color-scheme:light dark;--bg:light-dark(#eceeea,#111714);--panel:light-dark(#f7f8f5,#1a221e);--ink:light-dark(#1c2420,#e6ebe7);--mute:light-dark(#5a665f,#98a59d);--line:light-dark(#cdd4ce,#2d3832);--gold:light-dark(#9a6a14,#e0ad4a);--err:light-dark(#b8215a,#ff7aa9);--focus:light-dark(#2f6f8f,#6fb4d6);--track:light-dark(#d6dbd5,#2a342e);--canvas:light-dark(#f4f4ee,#0d1310);--warn:light-dark(#9a5b00,#f0a640);--alien:light-dark(#7a3fb0,#c69cff);--ok:light-dark(#2f6b3c,#7cc98d);--nat:light-dark(#a7b5a4,#4d6655)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 'IBM Plex Sans',system-ui,sans-serif;overflow-x:clip}
@@ -65,26 +65,8 @@ button:hover{border-color:var(--mute)}
 .tools button{padding:3px 9px}
 #cv{height:600px;cursor:grab;touch-action:pan-y}
 #cv.drag{cursor:grabbing}
-#ci{height:400px}
-.lower{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
-.cutbar{display:flex;align-items:center;gap:8px;flex:1 1 220px}
+.readout{margin-top:16px}
 .onstage{position:absolute;left:12px;bottom:12px;padding:6px 12px;min-height:36px;background:color-mix(in srgb,var(--panel) 88%,transparent);border-color:var(--line);box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.cardfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line)}
-.cardfoot .tog{flex:0 1 auto}
-.lockmsg{display:none}
-.cutcard.locked{align-self:start}
-.cutcard.locked .stage,.cutcard.locked .cap,.cutcard.locked .cutbar{display:none}
-.cutcard.locked .lockmsg{display:inline}
-.cutcard.locked header b::before{content:"";display:inline-block;width:9px;height:7px;margin-right:7px;border:1.5px solid var(--mute);border-radius:2px;vertical-align:0;box-shadow:0 -4px 0 -1.5px var(--panel),0 -4px 0 0 var(--mute)}
-.cutbar input{flex:1;--thumb:16px}
-.cutbar output{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--cut);white-space:nowrap}
-.cap{margin:0;padding:8px 12px;font-size:12px;color:var(--mute);border-top:1px solid var(--line)}
-.verdict{margin:12px 12px 4px;padding:10px 12px;border-left:3px solid var(--cut);background:var(--bg);font-size:13.5px}
-table{border-collapse:collapse;width:calc(100% - 24px);margin:8px 12px;font-size:12.5px}
-th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;font-family:'IBM Plex Mono',monospace}
-th{font-family:inherit;font-weight:500;color:var(--mute)}
-th:first-child,td:first-child{text-align:left;font-family:'IBM Plex Sans',system-ui,sans-serif}
-td.c{color:var(--cut)}
 .facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px 12px;margin:8px 12px 12px}
 .facts div{font-size:11.5px;color:var(--mute)}
 .facts b{display:block;font:500 13px 'IBM Plex Mono',monospace;color:var(--ink)}
@@ -113,7 +95,7 @@ input[type=range].nat::-moz-range-track{background:linear-gradient(90deg,var(--t
 .seedl input{width:64px;font:12px 'IBM Plex Mono',monospace;padding:5px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px}
 .status{font-size:12.5px;border-left:3px solid var(--line);padding:2px 0 2px 10px;margin-top:4px}
 .status p{margin:4px 0}.status ul{margin:2px 0;padding-left:18px}
-.st-ok{color:var(--ok)}.st-warn{color:var(--warn)}.st-err{color:var(--cut)}.st-alien{color:var(--alien)}.st-info,.st-count,.lin{color:var(--mute);font-size:11.5px}
+.st-ok{color:var(--ok)}.st-warn{color:var(--warn)}.st-err{color:var(--err)}.st-alien{color:var(--alien)}.st-info,.st-count,.lin{color:var(--mute);font-size:11.5px}
 .lin{color:var(--ink)!important}
 .tags{display:flex;flex-wrap:wrap;gap:4px}
 .atag{font:11px 'IBM Plex Mono',monospace;color:var(--alien);border:1px solid var(--alien);border-radius:10px;padding:1px 7px}
@@ -136,5 +118,5 @@ input[type=range].nat::-moz-range-track{background:linear-gradient(90deg,var(--t
 button.primary{border-color:var(--gold);color:var(--gold);font-weight:600}
 @media (max-width:1100px){.bgrid{grid-template-columns:minmax(0,1fr)}}
 @media (pointer:coarse){.row{--thumb:24px;padding:11px 0}.row input{height:36px;width:calc(100% - 36px)}.gutter{display:block}#cv{height:460px}}
-@media (max-width:1100px){.app{grid-template-columns:minmax(0,1fr)}.controls{position:static;max-height:none}.lower{grid-template-columns:minmax(0,1fr)}.gutter{display:block}#cv{height:440px}#ci{height:340px}}
+@media (max-width:1100px){.app{grid-template-columns:minmax(0,1fr)}.controls{position:static;max-height:none}.gutter{display:block}#cv{height:440px}}
 @media (min-width:1101px) and (pointer:fine){.empty{inset:0}}

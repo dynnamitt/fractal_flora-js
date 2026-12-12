@@ -16,7 +16,7 @@ try{JSON.parse(localStorage.getItem(BRED_KEY)||'[]').forEach(s=>{if(s&&s.id&&!LI
 const saveBred=()=>{try{localStorage.setItem(BRED_KEY,JSON.stringify(LIB.filter(s=>s.bred)))}catch(e){}};
 const byId=id=>LIB.find(s=>s.id===id);
 /* P is VIEW state only. The plant lives in the species spec plus U, your edits layer; E is the engine set built from them. */
-const P={species:'pine',seed:7,cut:2,cutOn:false,colour:'bark',persp:0.3,sides:10};
+const P={species:'pine',seed:7,colour:'bark',persp:0.3,sides:10};
 let U={},RS=null,E=null;
 const TOGGLES=[['showFol','Leaves and needles',true],['barkMap','Bark map',true],['review','Review colours',false],['shadow','Ground shadow',true],['auto','Rotate animation',false]];
 TOGGLES.forEach(([id,,d])=>{P[id]=d});
@@ -114,7 +114,7 @@ function refreshMeta(){
   if(RS.alien.length)parts.push('<p class="tags">'+RS.alien.map(a=>'<span class="atag">'+esc(a.msg)+'</span>').join('')+'</p>');
   RS.info.forEach(i=>parts.push('<p class="st-info">'+esc(i)+'</p>'));
   $('stsum').textContent=RS.errors.length?'invalid':RS.alien.length?RS.alien.length+' alien':RS.warnings.length?RS.warnings.length+' advice':'ok';
-  $('stsum').style.color=RS.errors.length?'var(--cut)':RS.alien.length?'var(--alien)':RS.warnings.length?'var(--warn)':'var(--ok)';
+  $('stsum').style.color=RS.errors.length?'var(--err)':RS.alien.length?'var(--alien)':RS.warnings.length?'var(--warn)':'var(--ok)';
   if(U.class)cnt.you++;
   parts.push('<p class="st-count">Values set by you '+cnt.you+(U.class?' (including the class)':'')+' · species '+cnt.species+' · class '+cnt.class+' · core default '+cnt.core+'</p>');
   st.innerHTML=parts.join('');
@@ -137,7 +137,7 @@ function loadSpecies(id){
 const VIEWONLY=new Set(['auto','shadow','persp','showFol','barkMap','sides','review']);
 ['showFol','barkMap','review','shadow','auto','sides','persp'].forEach(id=>{const el=$(id),o=$('o_'+id);if(o)o.textContent=String(P[id]);
   el.addEventListener(el.type==='checkbox'?'change':'input',()=>{P[id]=el.type==='checkbox'?el.checked:+el.value;if(o)o.textContent=String(P[id]);
-    if(id==='sides'){if(RM)RM.setSides(P.sides);if(RC)RC.setSides(P.sides)}dirty=true})});
+    if(id==='sides'&&RM)RM.setSides(P.sides);dirty=true})});
 $('colour').addEventListener('change',e=>{P.colour=e.target.value;recompute();schedule()});
 $('species').addEventListener('change',e=>loadSpecies(e.target.value));
 $('cls').addEventListener('change',e=>{const sc=byId(P.species).class;if(e.target.value===sc)delete U.class;else U.class=e.target.value;changed(true)});
@@ -189,10 +189,10 @@ $('delbred').onclick=()=>{const i=LIB.findIndex(s=>s.id===P.species);if(i<0||!LI
 
 
 /* ---------- colours ---------- */
-const cv=$('cv'),ci=$('ci');
+const cv=$('cv');
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
-const theme=()=>isDark()?{bg:[0.05,0.075,0.063],ground:[0.09,0.125,0.106],shadow:[0,0,0,0.45],hl:[1,0.45,0.65],sky:[0.62,0.68,0.75],gnd:[0.3,0.27,0.24]}
-  :{bg:[0.957,0.957,0.933],ground:[0.9,0.895,0.86],shadow:[0.15,0.15,0.08,0.17],hl:[0.82,0.16,0.4],sky:[0.78,0.82,0.86],gnd:[0.42,0.37,0.31]};
+const theme=()=>isDark()?{bg:[0.05,0.075,0.063],ground:[0.09,0.125,0.106],shadow:[0,0,0,0.45],sky:[0.62,0.68,0.75],gnd:[0.3,0.27,0.24]}
+  :{bg:[0.957,0.957,0.933],ground:[0.9,0.895,0.86],shadow:[0.15,0.15,0.08,0.17],sky:[0.78,0.82,0.86],gnd:[0.42,0.37,0.31]};
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 const ORD=['#d9c36a','#93c06c','#3fa08d','#2f7395','#5a4ca0','#9a3a6c','#c4553a','#7a5a2a'].map(hex);
 /* bark: thick old wood dark and plated, young shoots a lighter orange-brown */
@@ -207,33 +207,15 @@ function barkColour(s,D){
 }
 const barkTex=s=>P.colour!=='bark'?0.12:clamp((s.ra-0.25)/1.15,0,1)*(GE.bark==='grey'?0.5:1);
 
-/* ---------- model, cut and readout ---------- */
-let RM=null,RC=null,glErr='';
-try{RM=makeRenderer(cv);RC=makeRenderer(ci)}catch(e){glErr=String(e.message||e)}
+/* ---------- model and readout ---------- */
+let RM=null,glErr='';
+try{RM=makeRenderer(cv)}catch(e){glErr=String(e.message||e)}
 if(!RM){$('e_cv').hidden=false;$('e_cv').textContent='This browser could not start WebGL 2, so the tree cannot be drawn here.'+(glErr?' ('+glErr+')':'')}
-let model=null,whole=null,cutS=null,pending=false,dirty=true,GE=null;   /* GE: the last valid engine set, used for drawing */
-const cutEl=$('cut');guardSlider(cutEl);
-const f2=v=>isFinite(v)?v.toFixed(2):'n/a',fa=v=>isFinite(v)?v.toFixed(1)+'°':'n/a';
-function updateCut(){
-  const n=model.primaries.length;cutEl.max=n;P.cut=Math.min(P.cut,n);cutEl.value=P.cut;
-  if(!P.cutOn){cutS=null;$('o_cut').textContent='off'}   /* locked: nothing is cut, measured or drawn */
-  else if(P.cut>0){const nd=model.primaries[P.cut-1];cutS=cutScene(model,nd.id);
-    $('o_cut').textContent=P.cut+' of '+n;
-    $('cutcap').textContent='Primary '+P.cut+' of '+n+', leaving the leader at generation '+nd.gen+', '+nd.p0[1].toFixed(0)+' cm up. Stood upright and shown ×'+(model.R/cutS.R).toFixed(1)+' larger than on the tree. Generation colours restart at the cut.';}
-  else{cutS=null;$('o_cut').textContent='none';$('cutcap').textContent='No branch cut.';}
-  $('e_ci').hidden=!!cutS||!RC||!P.cutOn;if(!cutS)$('e_ci').textContent='Move the slider to cut a branch.';
-  if(RC)RC.upload(cutS,barkColour,barkTex);if(RM)RM.setHl(cutS?cutS.set:null);
-  const a=whole,b=cutS&&cutS.st,rows=[['Bifurcation ratio',a.Rb,b&&b.Rb,f2],['Length ratio',a.RL,b&&b.RL,f2],['Mean fork angle',a.angM,b&&b.angM,fa],
-    ['Fork angle spread (sd)',a.angS,b&&b.angS,fa],['Tip depth spread (sd, generations)',a.tipS,b&&b.tipS,f2],['Strahler orders',a.Om,b&&b.Om,v=>v==null?'n/a':String(v)],['Branch segments',a.n,b&&b.n,v=>v==null?'n/a':v.toLocaleString()]];
-  $('mt').innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[3](r[1])+'</td><td class="c">'+(b?r[3](r[2]):'–')+'</td></tr>').join('');
-  $('verdict').textContent=P.cutOn?verdict(a,b):'Cutting is off. Turn it on below the tree to compare a primary branch with the whole tree.';dirty=true;
-}
-$('cutOn').addEventListener('change',e=>{P.cutOn=e.target.checked;$('cutcard').classList.toggle('locked',!P.cutOn);cutEl.disabled=!P.cutOn;if(model)updateCut()});
-cutEl.disabled=true;
+let model=null,pending=false,dirty=true,GE=null;   /* GE: the last valid engine set, used for drawing */
 function readout(){
   const M=model,nn=M.fol.filter(f=>f.k===0).length,nl=M.fol.filter(f=>f.k===1).length;
-  const f=[['Tips',whole.tips.toLocaleString()],[E.foliage==='mixed'?'Needles + leaves':E.foliage==='needles'?'Needles':'Leaves',E.foliage==='mixed'?nn.toLocaleString()+' + '+nl.toLocaleString():(E.foliage==='needles'?nn:nl).toLocaleString()],['Dead buds',M.dead.toLocaleString()],['Pruned stubs',M.pruned.toLocaleString()],['Tree height',(M.top-M.gy).toFixed(0)+' cm'],
-    ['Leader radius ratio',M.leadR.toFixed(3)],['Side radius ratio',M.sR.toFixed(3)],['Primary branches',String(M.primaries.length)],['Capped at 24,000',M.capped?'yes, lower generations':'no']];
+  const f=[['Tips',M.nodes.filter(n=>n.tip).length.toLocaleString()],[E.foliage==='mixed'?'Needles + leaves':E.foliage==='needles'?'Needles':'Leaves',E.foliage==='mixed'?nn.toLocaleString()+' + '+nl.toLocaleString():(E.foliage==='needles'?nn:nl).toLocaleString()],['Dead buds',M.dead.toLocaleString()],['Pruned stubs',M.pruned.toLocaleString()],['Tree height',(M.top-M.gy).toFixed(0)+' cm'],
+    ['Leader radius ratio',M.leadR.toFixed(3)],['Side radius ratio',M.sR.toFixed(3)],['Capped at 24,000',M.capped?'yes, lower generations':'no']];
   $('facts').innerHTML=f.map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('');
   const out=[{id:0,parent:-1,kind:'trunk',pos:[0,0,0],r:+M.nodes[0].r0.toFixed(2),gen:0,order:M.nodes[0].ord}],r2=v=>Math.round(v*100)/100;
   M.nodes.forEach(n=>out.push({id:n.id+1,parent:n.parent+1,kind:n.main?'trunk':n.tip?'twig':'branch',pos:n.p1.map(r2),r:r2(n.r1),gen:n.gen,order:n.ord,years:n.tage}));
@@ -241,8 +223,7 @@ function readout(){
 }
 $('copyjson').onclick=async()=>{const ta=$('json'),st=$('copystat');ta.hidden=false;ta.select();
   try{await navigator.clipboard.writeText(ta.value);st.textContent='Copied '+(model.nodes.length+1).toLocaleString()+' nodes.'}catch(e){st.textContent='Copy blocked here. Select the text below and copy it.'}};
-cutEl.addEventListener('input',()=>{P.cut=+cutEl.value;updateCut()});
-function rebuild(){pending=false;if(!E){dirty=true;return}GE=E;model=build(E);whole=stats(model,0);if(RM)RM.upload(model,barkColour,barkTex);updateCut();readout();dirty=true}
+function rebuild(){pending=false;if(!E){dirty=true;return}GE=E;model=build(E);if(RM)RM.upload(model,barkColour,barkTex);readout();dirty=true}
 function schedule(){if(!pending){pending=true;requestAnimationFrame(rebuild)}}
 
 /* ---------- interaction ---------- */
@@ -259,13 +240,13 @@ cv.addEventListener('keydown',e=>{const k={ArrowLeft:[0.1,0],ArrowRight:[-0.1,0]
 $('zin').onclick=()=>{cam.zoom=clamp(cam.zoom*1.25,0.4,6);dirty=true};$('zout').onclick=()=>{cam.zoom=clamp(cam.zoom/1.25,0.4,6);dirty=true};
 if(matchMedia('(pointer:coarse)').matches)$('hint').textContent='swipe sideways to orbit';
 const redraw=()=>{dirty=true};
-const ro=new ResizeObserver(redraw);ro.observe(cv);ro.observe(ci);
+const ro=new ResizeObserver(redraw);ro.observe(cv);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redraw);
 const mo=new MutationObserver(redraw);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 (function loop(){
   if(P.auto&&!dragging&&!document.hidden){cam.yaw+=0.004;dirty=true}
   if(dirty&&model){dirty=false;const th=theme(),o={persp:P.persp,shadow:P.shadow,foliage:P.showFol,barkMap:P.barkMap,review:P.review,domes:GE.domes,barkKind:KIND_IDX[GE.bark]||0};
-    if(RM)RM.draw(cam,th,o);if(RC&&P.cutOn)RC.draw({yaw:cam.yaw,pitch:cam.pitch,zoom:1},th,o);}
+    if(RM)RM.draw(cam,th,o);}
   requestAnimationFrame(loop);
 })();
 fillSpecies();fillParents();setOp('graft');loadSpecies(P.species);rebuild();

@@ -36,26 +36,18 @@ function makeRenderer(canvas){
   setSides(10);gl.bindVertexArray(vaoB);
   const ibB=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,ibB);const sb=14*4;
   inst(1,3,sb,0);inst(2,3,sb,12);inst(3,2,sb,24);inst(4,3,sb,32);inst(5,2,sb,44);inst(6,1,sb,52);
-  const hbB=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,hbB);inst(7,1,4,0);
   gl.bindVertexArray(vaoD);const ibD=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,ibD);const sd=12*4;
   inst(1,3,sd,0);inst(2,3,sd,12);inst(3,1,sd,24);inst(4,3,sd,28);inst(5,1,sd,40);inst(6,1,sd,44);
-  gl.bindBuffer(gl.ARRAY_BUFFER,hbB);inst(7,1,4,0);   /* one dome per segment end, so the highlight buffer is shared */
   /* foliage: a 10-vertex strip, expanded in screen space so needles stay crisp at any zoom */
   const rib=[];for(let i=0;i<=4;i++)rib.push(i/4,-1,i/4,1);
   const vaoF=gl.createVertexArray();gl.bindVertexArray(vaoF);
   vbuf(new Float32Array(rib));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   const ibF=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,ibF);const sf=11*4;
   inst(1,3,sf,0);inst(2,3,sf,12);inst(3,1,sf,24);inst(4,3,sf,28);inst(5,1,sf,40);
-  const hbF=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,hbF);inst(6,1,4,0);
   const disc=[0,0];for(let i=0;i<=48;i++){const a=i/48*6.2832;disc.push(Math.cos(a),Math.sin(a))}
   const vaoG=gl.createVertexArray();gl.bindVertexArray(vaoG);vbuf(new Float32Array(disc));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   gl.bindVertexArray(null);
   let scene=null,nB=0,nF=0;
-  function setHl(set){
-    if(!scene)return;const hb=new Float32Array(nB),hf=new Float32Array(nF);
-    if(set){scene.segs.forEach((s,i)=>{if(set.has(s.id))hb[i]=1});scene.fol.forEach((f,i)=>{if(set.has(f.id))hf[i]=1});}
-    gl.bindBuffer(gl.ARRAY_BUFFER,hbB);gl.bufferData(gl.ARRAY_BUFFER,hb,gl.DYNAMIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,hbF);gl.bufferData(gl.ARRAY_BUFFER,hf,gl.DYNAMIC_DRAW);
-  }
   function upload(sc,colourOf,texOf){
     scene=sc;nB=sc?sc.segs.length:0;nF=sc?sc.fol.length:0;if(!sc)return;
     const B=new Float32Array(nB*14);sc.segs.forEach((s,i)=>{const c=colourOf(s,sc.D),o=i*14;B.set(s.a,o);B.set(s.b,o+3);B[o+6]=s.ra;B[o+7]=s.rb;B.set(c,o+8);B[o+11]=s.sa;B[o+12]=s.sb;B[o+13]=texOf(s)});
@@ -63,7 +55,6 @@ function makeRenderer(canvas){
     gl.bindBuffer(gl.ARRAY_BUFFER,ibD);gl.bufferData(gl.ARRAY_BUFFER,Dm,gl.STATIC_DRAW);
     const F=new Float32Array(nF*11);sc.fol.forEach((f,i)=>{const o=i*11;F.set(f.b,o);F.set(f.t,o+3);F[o+6]=f.w;F.set(f.c,o+7);F[o+10]=f.k});
     gl.bindBuffer(gl.ARRAY_BUFFER,ibB);gl.bufferData(gl.ARRAY_BUFFER,B,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,ibF);gl.bufferData(gl.ARRAY_BUFFER,F,gl.STATIC_DRAW);
-    setHl(null);
   }
   function draw(cam,th,opt){
     const dpr=Math.min(2,devicePixelRatio||1),W=Math.max(1,Math.round(canvas.clientWidth*dpr)),H=Math.max(1,Math.round(canvas.clientHeight*dpr));
@@ -79,7 +70,7 @@ function makeRenderer(canvas){
     gl.useProgram(PG.p);gl.uniformMatrix4fv(PG.U.uVP,false,VP);gl.uniform4f(PG.U.uDisc,0,0,R*0.55,gy);gl.uniform3fv(PG.U.uCol,th.ground);
     gl.bindVertexArray(vaoG);gl.drawArrays(gl.TRIANGLE_FAN,0,50);
     const common=(Pp,flat)=>{gl.useProgram(Pp.p);gl.uniformMatrix4fv(Pp.U.uVP,false,VP);gl.uniform3fv(Pp.U.uL,LIGHT);gl.uniform1f(Pp.U.uFlat,flat);gl.uniform1f(Pp.U.uGy,gy);
-      gl.uniform4fv(Pp.U.uShadow,th.shadow);gl.uniform3fv(Pp.U.uHl,th.hl);gl.uniform1f(Pp.U.uReview,opt.review?1:0);};
+      gl.uniform4fv(Pp.U.uShadow,th.shadow);gl.uniform1f(Pp.U.uReview,opt.review?1:0);};
     const bark=flat=>{common(PB,flat);gl.uniform3fv(PB.U.uSky,th.sky);gl.uniform3fv(PB.U.uGnd,th.gnd);gl.uniform1f(PB.U.uTexOn,opt.barkMap?1:0);gl.uniform1f(PB.U.uKind,opt.barkKind||0);gl.uniform1f(PB.U.uExt,opt.domes?0:0.45);
       gl.bindVertexArray(vaoB);gl.drawElementsInstanced(gl.TRIANGLES,S*6,gl.UNSIGNED_SHORT,0,nB);
       if(opt.domes){common(PD,flat);gl.uniform3fv(PD.U.uSky,th.sky);gl.uniform3fv(PD.U.uGnd,th.gnd);gl.uniform1f(PD.U.uTexOn,opt.barkMap?1:0);gl.uniform1f(PD.U.uKind,opt.barkKind||0);
@@ -92,5 +83,5 @@ function makeRenderer(canvas){
     gl.enable(gl.DEPTH_TEST);gl.depthMask(true);bark(0);fol(0);
     gl.bindVertexArray(null);
   }
-  return{upload,setHl,draw,setSides,get has(){return!!scene}};
+  return{upload,draw,setSides,get has(){return!!scene}};
 }

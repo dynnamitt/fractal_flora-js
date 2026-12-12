@@ -14,8 +14,8 @@ const ctx = {};
 vm.createContext(ctx);
 // one script per file, as the browser runs them, so errors name the real file and line
 CORE.forEach(f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f }));
-ctx.api = vm.runInContext('({build,stats,resolve,toEngine,grow,graft,blend,mutate,SPECIES,MODULES,LEAD_MIN})', ctx);
-const { build, stats, resolve, toEngine, graft, blend, mutate, SPECIES, MODULES, LEAD_MIN } = ctx.api;
+ctx.api = vm.runInContext('({build,resolve,toEngine,grow,graft,blend,mutate,SPECIES,MODULES,LEAD_MIN})', ctx);
+const { build, resolve, toEngine, graft, blend, mutate, SPECIES, MODULES, LEAD_MIN } = ctx.api;
 
 let pass = 0, fail = 0;
 const check = (name, ok, detail = '') => {
@@ -100,12 +100,35 @@ for (const kids of [2, 3, 4, 5, 6, 8]) {
   console.log(`${children} bred children grown`);
 }
 
-// 7. The mini-tree measure: the exact fractal's cut branch is an exact copy.
+// 7. The mini-tree measure (Horton–Strahler): the exact fractal's primary branch is an exact copy of the whole tree.
+// Primary branches: side branches that leave the main axis, lowest first. Dead stubs don't count.
+const primaries = M => M.nodes.filter(n => !n.main && !n.stub && n.parent >= 0 && M.nodes[n.parent].main)
+  .sort((a, b) => a.gen - b.gen || a.p0[1] - b.p0[1]);
+// Bifurcation ratio Rb and length ratio RL per Strahler order, plus the spread of fork angles and tip depths, for the subtree at root.
+function stats(M, root) {
+  const ids = [], st = [root]; while (st.length) { const i = st.pop(); ids.push(i); M.nodes[i].kids.forEach(k => st.push(k)); }
+  const cnt = {}, lenO = {}, angs = [], tips = [], g0 = M.nodes[root].gen;
+  ids.forEach(i => { const nd = M.nodes[i], o = nd.ord;
+    if (i === root || M.nodes[nd.parent].ord !== o) cnt[o] = (cnt[o] || 0) + 1;      // a new stream starts here
+    lenO[o] = (lenO[o] || 0) + nd.len;
+    if (i !== root && !nd.lead) angs.push(nd.ang);
+    if (nd.tip) tips.push(nd.gen - g0); });
+  const os = Object.keys(cnt).map(Number).sort((a, b) => a - b), mean = a => a.reduce((s, v) => s + v, 0) / (a.length || 1), sd = a => { const m = mean(a); return Math.sqrt(mean(a.map(v => (v - m) ** 2))); };
+  const slope = (xs, ys) => { const mx = mean(xs), my = mean(ys); let u = 0, v = 0; xs.forEach((x, i) => { u += (x - mx) * (ys[i] - my); v += (x - mx) ** 2; }); return v ? u / v : 0; };
+  return { Om: os.length,
+    Rb: Math.exp(-slope(os, os.map(o => Math.log(cnt[o])))),
+    RL: Math.exp(slope(os, os.map(o => Math.log(lenO[o] / cnt[o])))),
+    angS: sd(angs), tipS: sd(tips) };
+}
 {
   const sp = SPECIES.find(s => s.id === 'fractal');
   const M = grown(resolve(sp).R, 7, 'gen');
-  const w = stats(M, 0), c = stats(M, M.primaries[1].id);
-  check('fractal: cut branch matches', Math.abs(w.Rb - c.Rb) < 1e-9 && w.angS < 1e-6 && c.angS < 1e-6);
+  const w = stats(M, 0), c = stats(M, primaries(M)[1].id);
+  check('fractal: branch has at least two orders', c.Om >= 2, `${c.Om} orders`);
+  check('fractal: branch ratios match the whole tree', Math.abs(w.Rb - c.Rb) < 1e-9 && Math.abs(w.RL - c.RL) < 1e-9,
+    `Rb ${w.Rb} vs ${c.Rb}, RL ${w.RL} vs ${c.RL}`);
+  check('fractal: zero spread in fork angles and tip depths', w.angS < 1e-6 && c.angS < 1e-6 && w.tipS < 1e-9 && c.tipS < 1e-9,
+    `angS ${w.angS}/${c.angS}, tipS ${w.tipS}/${c.tipS}`);
 }
 
 // 8. Self-pruning: the wild pine has a bare lower trunk with stubs, and no foliage on stubs.

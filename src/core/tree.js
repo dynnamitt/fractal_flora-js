@@ -23,7 +23,7 @@ function build(P){
       T=norm(d);N=reorth(N,T);p=add(p,mul(T,q.len/n));pts.push(p);
     }
     /* continuous taper: the segment narrows to the leader's start radius, so the axis has no step at the fork */
-    const r1=q.stub?q.r*0.55:q.r*(P.contTaper?leadR:0.94),node={id,parent:q.parent,gen:q.gen,lead:q.lead,main:q.main,p0:q.p,p1:p,pts,T,key:q.key,len:q.len,r0:q.r,r1,kids:[],ang:q.ang,tip:false,dir0:norm(sub(pts[1],pts[0]))};
+    const r1=q.stub?q.r*0.55:q.r*(P.contTaper?leadR:0.94),node={id,parent:q.parent,gen:q.gen,lead:q.lead,main:q.main,p0:q.p,p1:p,pts,T,key:q.key,len:q.len,r0:q.r,r1,kids:[],ang:q.ang,tip:false};
     nodes.push(node);if(q.parent>=0)nodes[q.parent].kids.push(id);
     for(let i=0;i<n;i++)segs.push({a:pts[i],b:pts[i+1],ra:q.r+(r1-q.r)*i/n,rb:q.r+(r1-q.r)*(i+1)/n,sa:q.s0+q.len*i/n,sb:q.s0+q.len*(i+1)/n,id,gen:q.gen});
     if(q.stub)node.stub=true;
@@ -53,8 +53,7 @@ function build(P){
   for(let i=nodes.length-1;i>=0;i--){const nd=nodes[i];if(!nd.kids.length){nd.ord=1;nd.tage=nd.stub?99:0;continue}   /* a dead stub keeps no wood young */let m=0,c=0,a=99;
     nd.kids.forEach(k=>{const o=nodes[k].ord;if(o>m){m=o;c=1}else if(o===m)c++;a=Math.min(a,nodes[k].tage+1)});nd.ord=c>1?m+1:m;nd.tage=a;}
   segs.forEach(s=>{s.o=nodes[s.id].ord});
-  const primaries=nodes.filter(n=>!n.main&&!n.stub&&n.parent>=0&&nodes[n.parent].main).sort((a,b)=>a.gen-b.gen||a.p0[1]-b.p0[1]);
-  const M={nodes,segs,dead,pruned,capped,leadR,sR,primaries,D};
+  const M={nodes,segs,dead,pruned,capped,leadR,sR,D};
   M.fol=foliage(M,P);
   return Object.assign(M,bounds(segs,M.fol));
 }

@@ -1,8 +1,8 @@
 const BARK_VS=`#version 300 es
 layout(location=0) in vec2 aR;
-layout(location=1) in vec3 iA;layout(location=2) in vec3 iB;layout(location=3) in vec2 iR;layout(location=4) in vec3 iC;layout(location=5) in vec2 iS;layout(location=6) in float iX;layout(location=7) in float iH;
+layout(location=1) in vec3 iA;layout(location=2) in vec3 iB;layout(location=3) in vec2 iR;layout(location=4) in vec3 iC;layout(location=5) in vec2 iS;layout(location=6) in float iX;
 uniform mat4 uVP;uniform vec3 uL;uniform float uFlat,uGy,uExt;
-out vec3 vN,vC;out vec2 vUV;out float vX,vH;flat out float vCells;
+out vec3 vN,vC;out vec2 vUV;out float vX;flat out float vCells;
 void main(){
   vec3 d=iB-iA;float len=length(d);vec3 T=len>1e-6?d/len:vec3(0.0,1.0,0.0);
   vec3 up=abs(T.y)<0.99?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0);
@@ -11,15 +11,15 @@ void main(){
   float r=mix(iR.x,iR.y,aR.y);
   vec3 p=mix(iA-T*iR.x*uExt,iB+T*iR.y*uExt,aR.y)+n*r;     /* without domes, ends overlap so bends show no gaps */
   if(uFlat>0.5){p-=uL*((p.y-uGy)/uL.y);p.y=uGy+0.01;}
-  vN=n;vC=iC;vX=iX;vH=iH;
+  vN=n;vC=iC;vX=iX;
   vCells=max(3.0,floor(6.2831853*iR.x/1.1+0.5));             /* whole bark plates round the stem, so the seam tiles */
   vUV=vec2(aR.x,mix(iS.x,iS.y,aR.y));
   gl_Position=uVP*vec4(p,1.0);
 }`;
 const BARK_FS=`#version 300 es
 precision highp float;
-in vec3 vN,vC;in vec2 vUV;in float vX,vH;flat in float vCells;
-uniform vec3 uL,uSky,uGnd,uHl;uniform vec4 uShadow;uniform float uFlat,uTexOn,uReview,uKind;
+in vec3 vN,vC;in vec2 vUV;in float vX;flat in float vCells;
+uniform vec3 uL,uSky,uGnd;uniform vec4 uShadow;uniform float uFlat,uTexOn,uReview,uKind;
 out vec4 o;
 vec2 h2(vec2 p){p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)));return fract(sin(p)*43758.5453);}
 float edge(vec2 p,float per){vec2 i=floor(p),f=fract(p);float d1=9.0,d2=9.0;
@@ -64,28 +64,27 @@ void main(){
   float df=max(dot(n,uL),0.0);
   c*=uReview>0.5?mix(uGnd,uSky,n.y*0.5+0.5)*0.45+df*1.05:mix(uGnd,uSky,n.y*0.5+0.5)*0.7+df*vec3(1.0,0.95,0.86)*0.95;
   if(kind==5)c+=tx*0.12*pow(df,8.0);   /* cherry sheen */
-  if(vH>0.5)c=mix(c,uHl*(0.45+0.7*df),0.8);
   o=vec4(c,1.0);
 }`;
 const DOME_VS=`#version 300 es
 layout(location=0) in vec4 aS;
-layout(location=1) in vec3 iP;layout(location=2) in vec3 iT;layout(location=3) in float iR;layout(location=4) in vec3 iC;layout(location=5) in float iS;layout(location=6) in float iX;layout(location=7) in float iH;
+layout(location=1) in vec3 iP;layout(location=2) in vec3 iT;layout(location=3) in float iR;layout(location=4) in vec3 iC;layout(location=5) in float iS;layout(location=6) in float iX;
 uniform mat4 uVP;uniform vec3 uL;uniform float uFlat,uGy;
-out vec3 vN,vC;out vec2 vUV;out float vX,vH;flat out float vCells;
+out vec3 vN,vC;out vec2 vUV;out float vX;flat out float vCells;
 void main(){
   vec3 T=normalize(iT+1e-6),up=abs(T.y)<0.99?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0);
   vec3 N=normalize(cross(T,up)),B=cross(T,N),n=N*aS.x+B*aS.y+T*aS.z;   /* same frame as the tube, so bark plates carry on */
   vec3 p=iP+n*iR*0.992;                                                 /* just inside the tube wall: no z-fighting */
   if(uFlat>0.5){p-=uL*((p.y-uGy)/uL.y);p.y=uGy+0.01;}
-  vN=n;vC=iC;vX=iX;vH=iH;vCells=max(3.0,floor(6.2831853*iR/1.1+0.5));
+  vN=n;vC=iC;vX=iX;vCells=max(3.0,floor(6.2831853*iR/1.1+0.5));
   vUV=vec2(aS.w,iS+aS.z*iR);
   gl_Position=uVP*vec4(p,1.0);
 }`;
 const FOL_VS=`#version 300 es
 layout(location=0) in vec2 aQ;
-layout(location=1) in vec3 iP;layout(location=2) in vec3 iT;layout(location=3) in float iW;layout(location=4) in vec3 iC;layout(location=5) in float iK;layout(location=6) in float iH;
+layout(location=1) in vec3 iP;layout(location=2) in vec3 iT;layout(location=3) in float iW;layout(location=4) in vec3 iC;layout(location=5) in float iK;
 uniform mat4 uVP;uniform vec2 uHalf;uniform float uPx,uMin,uFlat,uGy;uniform vec3 uL;
-out vec3 vC;out float vT,vS,vK,vH,vLit;
+out vec3 vC;out float vT,vS,vK,vLit;
 void main(){
   vec3 b=iP,t=iT,dir=normalize(t-b+1e-6);
   if(uFlat>0.5){b-=uL*((b.y-uGy)/uL.y);t-=uL*((t.y-uGy)/uL.y);b.y=uGy+0.02;t.y=uGy+0.02;}
@@ -95,14 +94,14 @@ void main(){
   float x=aQ.x,prof=iK<0.5?(1.0-0.75*x):iK<1.5?(pow(sin(3.14159*x),0.7)*0.95+0.05):(1.0-0.5*x*x);
   float hw=max(iW*uPx/c.w*0.5,uMin)*prof;                    /* never thinner than about one pixel */
   c.xy+=pp*aQ.y*hw/uHalf*c.w;
-  vC=iC;vT=x;vS=aQ.y;vK=iK;vH=iH;
+  vC=iC;vT=x;vS=aQ.y;vK=iK;
   float ld=dot(dir,uL);vLit=sqrt(max(0.0,1.0-ld*ld))*(0.78+0.22*(dir.y*0.5+0.5));
   gl_Position=c;
 }`;
 const FOL_FS=`#version 300 es
 precision highp float;
-in vec3 vC;in float vT,vS,vK,vH,vLit;
-uniform vec4 uShadow;uniform float uFlat,uReview;uniform vec3 uHl;
+in vec3 vC;in float vT,vS,vK,vLit;
+uniform vec4 uShadow;uniform float uFlat,uReview;
 out vec4 o;
 void main(){
   if(uFlat>0.5){o=uShadow;return;}
@@ -110,7 +109,6 @@ void main(){
   if(vK<0.5){c*=mix(0.8,1.12,vT);c=mix(c,c*vec3(1.15,1.1,0.8)+0.03,smoothstep(0.88,1.0,vT));}   /* pale base, lighter dry tip */
   else if(vK<1.5&&abs(vS)<0.1)c*=1.15;
   c*=(0.45+0.75*vLit)*(1.0-0.2*abs(vS));
-  if(vH>0.5)c=mix(c,uHl,0.75);
   o=vec4(c,1.0);
 }`;
 const G_VS=`#version 300 es

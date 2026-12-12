@@ -23,7 +23,7 @@ node tests/run-tests.mjs     # all checks (currently 1382); exit code 1 on any f
 
 `index.html` holds only markup. `src/styles.css` holds the styles, and the scripts load as classic `<script src>` tags that **share one global scope**: nothing is imported or exported, so a top-level name in one file is visible to the files after it, and declaring the same top-level `const` in two files breaks the page.
 
-1. **Pure core**, `src/core/`: `math` → `tree` → `measure` → `schema` → `breed` → `species`. No DOM code. The tests read the `src/core/` `<script>` tags from `index.html` and run each file in one `node:vm` context, in the same order. A new core file only needs its `<script>` tag. A name the tests need must also go in the `ctx.api` list in `tests/run-tests.mjs`.
+1. **Pure core**, `src/core/`: `math` → `tree` → `schema` → `breed` → `species`. No DOM code. The tests read the `src/core/` `<script>` tags from `index.html` and run each file in one `node:vm` context, in the same order. A new core file only needs its `<script>` tag. A name the tests need must also go in the `ctx.api` list in `tests/run-tests.mjs`.
 2. **WebGL renderer**, `src/render/`: GLSL strings in `shaders.js`, and `makeRenderer(canvas)` → `{upload(model, barkColour, barkTex), draw(cam, theme, opts)}` in `renderer.js`. From the core it uses only the vector helpers.
 3. **UI**, `src/app.js`, wrapped in a `{ }` block so its names stay local. The parameter panel is generated from the schema, never hand-written. It also owns the bark colour tables (`TONE`, `KIND_IDX`, `barkColour`, `barkTex`), because `barkTex` reads the UI state.
 
@@ -35,9 +35,8 @@ your edits U ──────────────────┼─ resolv
 class defaults ────────────────┘        │
                                    toEngine(R, seed, colour) ─→ flat engine params E
                                         │
-                                   build(E) ─→ model {nodes, segs, fol, primaries, bounds…}
-                                        │            └─ foliage(M, P)
-                                   stats(M, id) / cutScene(M, id) / verdict()  (Horton–Strahler readout)
+                                   build(E) ─→ model {nodes, segs, fol, bounds…}
+                                                     └─ foliage(M, P)
 ```
 
 - **Schema** (`MODULES`, `NEEDLE_F`, `LEAF_F`, `CLASSES`): every field is declared once with `F(type, hard, def, tier, label, opts)`. `bark` and `foliage` are *variants*: their fields exist only for the active `kind`, and a field of another kind is an error.
@@ -51,6 +50,7 @@ class defaults ────────────────┘        │
 
 - Every branch draws from its own RNG stream keyed by its path (`hk(parentKey, childIndex)` → `mulberry`). Noise sliders scale the same draws rather than reshuffling the tree.
 - Test section 2 pins exact signatures (node/segment/foliage counts and bounds at seed 7) for `pine`, `white`, `maple`, `noisy` and `fractal`. Any new random draw inside an existing stream shifts every tree after it, so give new randomness its **own** stream, salted from the node key: see the self-pruning stub draw, `mulberry(hk(q.key,c+1)^0x5ab1e)`. Update `GOLDEN` only for a deliberate change in behaviour, and say why.
+- Self-similarity check: the Horton–Strahler measure (`stats`, `primaries`) lives only in test section 7. The page has no cutting view any more.
 - Hard caps: `MAXN=24000` nodes in `build` and `MAXF=160000` foliage cards in `foliage`. The breeding test checks the node cap.
 
 ### Things that look renameable but aren't

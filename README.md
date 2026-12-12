@@ -2,7 +2,7 @@
 
 ![Bare wood, one tree per flora class: conifer, broadleaf, shrub, herb, experimental](docs/logo.png)
 
-A WebGL 2 tree generator built on one recursive branch rule. The rule's relative settings make the tree self-similar; world-space gravity, light and seeded noise make it look grown. You can cut off any primary branch and measure it against the whole tree (Horton–Strahler), and crossbreed species by graft, blend or mutation.
+A WebGL 2 tree generator built on one recursive branch rule. The rule's relative settings make the tree self-similar; world-space gravity, light and seeded noise make it look grown. Species can be crossbred by graft, blend or mutation.
 
 No libraries, no build step, no dependencies.
 
@@ -16,14 +16,14 @@ Open `index.html` in a browser. It works straight from `file://`.
 node tests/run-tests.mjs
 ```
 
-The tests run the pure core in Node, with no browser or GPU. They check the species schema, deterministic growth (golden signatures), crossbreeding and the mini-tree measure.
+The tests run the pure core in Node, with no browser or GPU. They check the species schema, deterministic growth (golden signatures), crossbreeding, and a self-similarity check: in the exact fractal, a primary branch has the same Horton–Strahler ratios as the whole tree.
 
 ## Layout
 
 | Path | What |
 |---|---|
 | `index.html` | Markup, plus the stylesheet and script tags in load order |
-| `src/core/` | Pure model: math, tree growth, measures, species schema, crossbreeding, species library |
+| `src/core/` | Pure model: math, tree growth, species schema, crossbreeding, species library |
 | `src/render/` | WebGL renderer and shaders |
 | `src/app.js` | UI: the panel is generated from the schema |
 | `tests/run-tests.mjs` | Node tests |
