@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 350" role="img" aria-label="Output: the model is uploaded once per rebuild into one instance buffer per mesh; each redraw draws four shared meshes as instances, in a shadow pass and a lit pass, onto the canvas." font-family="'IBM Plex Sans',Helvetica,Arial,sans-serif" font-size="12">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#5a665f"/>
+    </marker>
+  </defs>
+  <rect width="960" height="350" fill="#f4f4ee"/>
+
+  <g font-weight="600" font-size="13" fill="#1c2420">
+    <text x="16" y="34">Model</text>
+    <text x="256" y="34">Instance buffers</text>
+    <text x="496" y="34">Shared meshes</text>
+    <text x="736" y="34">Each redraw</text>
+  </g>
+  <g font-size="11" fill="#5a665f">
+    <text x="64" y="34">build()</text>
+    <text x="374" y="34">upload() on rebuild</text>
+    <text x="826" y="34">2–7 draw calls</text>
+  </g>
+
+  <g fill="#fbfbf7" stroke="#cdd4ce">
+    <rect x="16" y="80" width="180" height="120" rx="6"/>
+    <rect x="16" y="220" width="180" height="50" rx="6"/>
+    <rect x="16" y="290" width="180" height="44" rx="6"/>
+    <rect x="256" y="80" width="180" height="50" rx="6"/>
+    <rect x="256" y="150" width="180" height="50" rx="6"/>
+    <rect x="256" y="220" width="180" height="50" rx="6"/>
+    <rect x="496" y="80" width="180" height="50" rx="6"/>
+    <rect x="496" y="150" width="180" height="50" rx="6"/>
+    <rect x="496" y="220" width="180" height="50" rx="6"/>
+    <rect x="496" y="290" width="180" height="44" rx="6"/>
+    <rect x="736" y="80" width="208" height="32" rx="6"/>
+    <rect x="736" y="120" width="208" height="32" rx="6"/>
+    <rect x="736" y="160" width="208" height="50" rx="6"/>
+    <rect x="736" y="218" width="208" height="50" rx="6"/>
+  </g>
+  <rect x="736" y="290" width="208" height="44" rx="6" fill="#fbfbf7" stroke="#9a6a14" stroke-width="1.5"/>
+
+  <g fill="#1c2420" font-weight="500">
+    <text x="30" y="134">Segments</text>
+    <text x="30" y="242">Foliage cards</text>
+    <text x="30" y="309">Bounds</text>
+    <text x="270" y="102">Bark</text>
+    <text x="270" y="172">Domes</text>
+    <text x="270" y="242">Foliage</text>
+    <text x="510" y="102">Tube</text>
+    <text x="510" y="172">Low sphere</text>
+    <text x="510" y="242">Ribbon strip</text>
+    <text x="510" y="309">Disc</text>
+    <text x="750" y="101">1  Clear</text>
+    <text x="750" y="141">2  Ground disc</text>
+    <text x="750" y="182">3  Shadow pass</text>
+    <text x="750" y="240">4  Lit pass</text>
+    <text x="750" y="317" fill="#9a6a14" font-weight="600">Canvas</text>
+  </g>
+  <g fill="#5a665f" font-size="11">
+    <text x="30" y="152">ends, radii, colour</text>
+    <text x="30" y="260">base, tip, width, kind</text>
+    <text x="30" y="325">centre, radius, ground</text>
+    <text x="270" y="120">one per segment</text>
+    <text x="270" y="190">one per segment end</text>
+    <text x="270" y="260">one per needle, leaf, bud</text>
+    <text x="510" y="120">bark computed in the shader</text>
+    <text x="510" y="190">fills joints (soft stems)</text>
+    <text x="510" y="260">at least 1 px wide on screen</text>
+    <text x="510" y="325">the ground</text>
+    <text x="750" y="200">flattened along the sun, stencil</text>
+    <text x="750" y="258">depth test, sky and sun light</text>
+    <text x="808" y="317">WebGL 2, no textures</text>
+  </g>
+
+  <g stroke="#5a665f" stroke-width="1.2" fill="none" marker-end="url(#a)">
+    <line x1="196" y1="105" x2="254" y2="105"/>
+    <line x1="196" y1="175" x2="254" y2="175"/>
+    <line x1="196" y1="245" x2="254" y2="245"/>
+    <line x1="196" y1="312" x2="494" y2="312"/>
+    <line x1="436" y1="105" x2="494" y2="105"/>
+    <line x1="436" y1="175" x2="494" y2="175"/>
+    <line x1="436" y1="245" x2="494" y2="245"/>
+    <line x1="706" y1="200" x2="734" y2="200"/>
+    <line x1="840" y1="268" x2="840" y2="288"/>
+  </g>
+  <g stroke="#5a665f" stroke-width="1.2" fill="none">
+    <polyline points="676,105 706,105 706,312 676,312"/>
+    <line x1="676" y1="175" x2="706" y2="175"/>
+    <line x1="676" y1="245" x2="706" y2="245"/>
+  </g>
+  <g fill="#5a665f" font-size="11" text-anchor="middle">
+    <text x="345" y="306">uniform</text>
+    <text x="465" y="98">instanced</text>
+    <text x="840" y="62">camera and view toggles as uniforms</text>
+  </g>
+  <line x1="840" y1="66" x2="840" y2="78" stroke="#5a665f" stroke-width="1.2" marker-end="url(#a)"/>
+</svg>
