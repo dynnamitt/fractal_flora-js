@@ -152,5 +152,11 @@ for (const kind of Object.keys(MODULES.bark.kinds)) {
   check(`bark ${kind}: resolves`, r.errors.length === 0, r.errors.join('; '));
 }
 
+// 10. The foliage cap holds exactly, even when the node that crosses it adds many cards.
+{
+  const M = grown(resolve({ class: 'experimental', form: { depth: 10, kids: 3, minR: 0.02 }, foliage: { kind: 'mixed', years: 5, fascicle: 5, density: 20, perTip: 16 } }).R);
+  check('dense foliage: capped at 160000 cards', M.fol.length === 160000, `got ${M.fol.length}`);
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

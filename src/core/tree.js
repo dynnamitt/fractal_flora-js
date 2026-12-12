@@ -65,7 +65,7 @@ const NEEDLE_YEARS=[[0.52,0.62,0.22],[0.16,0.31,0.14],[0.11,0.24,0.13],[0.10,0.2
 function foliage(M,P){
   const F=[],planar=P.phyllo==='planar',mode=P.colour,MAXF=160000,cream=j=>hsl(44,70,92-j*14);
   for(const nd of M.nodes){
-    if(F.length>MAXF)break;
+    if(F.length>=MAXF)break;
     if(nd.stub)continue;   /* dead stubs carry no foliage */
     const r=mulberry(nd.key^0x3d1e5a);
     if(P.foliage==='needles'||P.foliage==='mixed')needles:{
@@ -99,5 +99,6 @@ function foliage(M,P){
         F.push({b:base,t:add(base,mul(o,L)),w:L*0.55,c:mode==='gen'?cream(j):hsl(92+j*34,36+j*18,22+j*20),k:1,id:nd.id});}
     }
   }
+  F.length=Math.min(F.length,MAXF);   /* the node that crosses the cap may add many cards */
   return F;
 }
