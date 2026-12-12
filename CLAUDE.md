@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Fractal Growth Lab: a WebGL 2 tree generator (one recursive branch rule + world-space gravity/light + seeded noise), with no libraries, no build and no package.json. It's a local git repo with no remote yet.
+Fractal Growth Lab: a WebGL 2 tree generator (one recursive branch rule + world-space gravity/light + seeded noise), with no libraries, no build and no package.json. Hosted at `github.com/dynnamitt/fractal_flora-js` (public); `main` is the default branch.
 
 - `unzipped-artifact/` is the last published claude.ai artifact (a single-file `index.html` plus its tests), kept as a **locked reference: never edit it**. All work happens in the root `index.html`, `src/` and `tests/`.
 - `start-fractal-growth-lab.md`: design log with the decisions already made (taper, domes, panel layout, schema, species, bark kinds), the preset catalogue and next steps. Read it before changing behaviour, and don't reopen anything it marks **Decided**. Its artifact slug and the "republish the artifact" workflow describe the old single-file setup.
