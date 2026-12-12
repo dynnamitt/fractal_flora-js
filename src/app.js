@@ -105,8 +105,8 @@ function refreshMeta(){
   });
   const st=$('status'),cl=CLASSES[RS.R.class]||{},cnt={you:0,species:0,class:0,core:0};Object.values(RS.prov).forEach(l=>cnt[l]++);
   const spec=byId(P.species),parts=[];
-  if(spec.lineage){const L=spec.lineage,nm=id=>{const s=byId(id);return s?s.name:id};
-    parts.push('<p class="lin">Bred: '+(L.op==='mutate'?'mutation of '+esc(nm(L.parents[0]))+', amount '+esc(L.amount):esc(L.op)+' of '+esc(nm(L.parents[0]))+' × '+esc(nm(L.parents[1]))+(L.op==='blend'?', t '+esc(L.t):''))+'</p>')}
+  if(spec.lineage){const L=spec.lineage,nm=i=>{const id=L.parents[i],s=byId(id);return(s?s.name:id)+((L.edited||[]).includes(i)?' (edited)':'')};
+    parts.push('<p class="lin">Bred: '+(L.op==='mutate'?'mutation of '+esc(nm(0))+', amount '+esc(L.amount):esc(L.op)+' of '+esc(nm(0))+' × '+esc(nm(1))+(L.op==='blend'?', t '+esc(L.t):''))+'</p>')}
   if(RS.errors.length)parts.push('<p class="st-err">Invalid, not grown:</p><ul class="st-err">'+RS.errors.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul>');
   else if(cl.natural)parts.push(RS.warnings.length?'<p class="st-warn">'+RS.warnings.length+' value'+(RS.warnings.length>1?'s':'')+' outside the natural '+esc(cl.label.toLowerCase())+' ranges. That is allowed, as advice. Set the class to Experimental to mark it intentional.</p>':'<p class="st-ok">Valid, and inside the natural '+esc(cl.label.toLowerCase())+' ranges.</p>');
   else if(RS.R.class==='experimental')parts.push('<p class="st-alien">Experimental: '+(RS.alien.length?RS.alien.length+' alien trait'+(RS.alien.length>1?'s':'')+', outside every natural class.':'no alien traits yet; every value fits some natural class.')+'</p>');
@@ -172,7 +172,7 @@ function fillParents(){
   const opts='<option value="@current">Current, with your edits</option>'+LIB.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');
   const a=$('pa').value||'@current',b=$('pb').value||'maple';$('pa').innerHTML=opts;$('pb').innerHTML=opts;$('pa').value=byId(a)||a==='@current'?a:'@current';$('pb').value=byId(b)||b==='@current'?b:'maple';
 }
-function parentR(sel){const v=$(sel).value;if(v==='@current'){const s=byId(P.species);return Object.assign({},RS.R,{id:s.id+(Object.keys(U).length?'*':''),name:s.name+(Object.keys(U).length?' (edited)':'')})}
+function parentR(sel){const v=$(sel).value;if(v==='@current'){const s=byId(P.species);const ed=Object.keys(U).length>0;return Object.assign({},RS.R,{id:s.id,edited:ed,name:s.name+(ed?' (edited)':'')})}
   const r=resolve(byId(v));return Object.assign(r.R,{id:v,name:byId(v).name})}
 const short=s=>s.length>30?s.slice(0,29)+'…':s;
 $('breedBtn').onclick=()=>{
@@ -182,8 +182,8 @@ $('breedBtn').onclick=()=>{
   if(OP==='graft')child=graft(A,B,Object.assign({},PICK),{id,name:short(A.name)+' ⟂ '+short(B.name)});
   else if(OP==='blend'){const t=+$('bt').value;child=blend(A,B,t,seed,{id,name:short(A.name)+' × '+short(B.name)+' @'+t.toFixed(2)})}
   else{const a=+$('bm').value;child=mutate(A,a,seed,{id,name:short(A.name)+', mutant '+seed})}
-  child.bred=true;
-  const pv=byId(A.id.replace(/\*$/,''));if(pv&&pv.view)child.view=Object.assign({},pv.view);
+  child.bred=true;const ed=[A,B].flatMap((p,i)=>p&&p.edited?[i]:[]);if(ed.length)child.lineage.edited=ed;   /* indexes into lineage.parents */
+  const pv=byId(A.id);if(pv&&pv.view)child.view=Object.assign({},pv.view);
   LIB.push(child);saveBred();fillSpecies();fillParents();loadSpecies(id);$('bseed').value=seed+1;
   $('breedstat').textContent='Bred as '+(CLASSES[child.class]||{}).label+'. Breed seed '+seed+'; the next one is ready.';
 };
