@@ -140,8 +140,11 @@ const VIEWONLY=new Set(['auto','shadow','persp','showFol','barkMap','sides','rev
     if(id==='sides'&&RM)RM.setSides(P.sides);dirty=true})});
 $('colour').addEventListener('change',e=>{P.colour=e.target.value;recompute();schedule()});
 $('species').addEventListener('change',e=>loadSpecies(e.target.value));
-$('cls').addEventListener('change',e=>{const sc=byId(P.species).class;if(e.target.value===sc)delete U.class;else U.class=e.target.value;changed(true)});
-$('resetP').onclick=()=>{U={};changed(true)};
+/* a class switch can change an inherited kind; your edits for the old kind would be errors with no row to undo them */
+function dropOrphans(){Object.keys(MODULES).filter(m=>MODULES[m].variant&&U[m]).forEach(m=>{const fs=fieldsOf(m,RS.R[m].kind);
+  Object.keys(U[m]).forEach(k=>{if(k!=='kind'&&!fs[k])delete U[m][k]});if(!Object.keys(U[m]).length)delete U[m]})}
+$('cls').addEventListener('change',e=>{const sc=byId(P.species).class;if(e.target.value===sc)delete U.class;else U.class=e.target.value;recompute();dropOrphans();changed(true)});
+$('resetP').onclick=()=>{U={};changed(true);fillClass()};
 $('seed').addEventListener('change',e=>{P.seed=clamp(Math.round(+e.target.value)||1,1,999);e.target.value=P.seed;recompute();schedule()});
 $('reseed').onclick=()=>{P.seed=1+Math.floor(Math.random()*999);$('seed').value=P.seed;recompute();schedule()};
 $('noiseOff').onclick=()=>{U.noise=Object.assign(U.noise||{},{jitter:0,lenNoise:0,death:0,wobble:0});changed(false)};
@@ -167,7 +170,7 @@ document.querySelectorAll('input[name=op]').forEach(r=>r.addEventListener('chang
 ['bt','bm'].forEach(id=>{const el=$(id),o=$('o_'+id);guardSlider(el);const f=()=>o.textContent=(+el.value).toFixed(2);f();el.addEventListener('input',f)});
 function fillParents(){
   const opts='<option value="@current">Current, with your edits</option>'+LIB.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');
-  const a=$('pa').value||'@current',b=$('pb').value||'maple';$('pa').innerHTML=opts;$('pb').innerHTML=opts;$('pa').value=a;$('pb').value=byId(b)||b==='@current'?b:'maple';
+  const a=$('pa').value||'@current',b=$('pb').value||'maple';$('pa').innerHTML=opts;$('pb').innerHTML=opts;$('pa').value=byId(a)||a==='@current'?a:'@current';$('pb').value=byId(b)||b==='@current'?b:'maple';
 }
 function parentR(sel){const v=$(sel).value;if(v==='@current'){const s=byId(P.species);return Object.assign({},RS.R,{id:s.id+(Object.keys(U).length?'*':''),name:s.name+(Object.keys(U).length?' (edited)':'')})}
   const r=resolve(byId(v));return Object.assign(r.R,{id:v,name:byId(v).name})}
