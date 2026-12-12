@@ -12,7 +12,7 @@ Fractal Growth Lab: a WebGL 2 tree generator (one recursive branch rule + world-
 ## Commands
 
 ```sh
-node tests/run-tests.mjs     # all checks (currently 1382); exit code 1 on any failure
+node tests/run-tests.mjs     # all checks (currently 1385); exit code 1 on any failure
 ```
 
 - There's no way to run a single test. The runner is one script with numbered sections and only prints the failures, so comment out sections while iterating.

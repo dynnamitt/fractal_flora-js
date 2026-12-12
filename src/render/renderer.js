@@ -36,8 +36,8 @@ function makeRenderer(canvas){
   setSides(10);gl.bindVertexArray(vaoB);
   const ibB=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,ibB);const sb=14*4;
   inst(1,3,sb,0);inst(2,3,sb,12);inst(3,2,sb,24);inst(4,3,sb,32);inst(5,2,sb,44);inst(6,1,sb,52);
-  gl.bindVertexArray(vaoD);const ibD=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,ibD);const sd=12*4;
-  inst(1,3,sd,0);inst(2,3,sd,12);inst(3,1,sd,24);inst(4,3,sd,28);inst(5,1,sd,40);inst(6,1,sd,44);
+  gl.bindVertexArray(vaoD);const ibD=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,ibD);const sd=13*4;
+  inst(1,3,sd,0);inst(2,3,sd,12);inst(3,1,sd,24);inst(4,3,sd,28);inst(5,1,sd,40);inst(6,1,sd,44);inst(7,1,sd,48);
   /* foliage: a 10-vertex strip, expanded in screen space so needles stay crisp at any zoom */
   const rib=[];for(let i=0;i<=4;i++)rib.push(i/4,-1,i/4,1);
   const vaoF=gl.createVertexArray();gl.bindVertexArray(vaoF);
@@ -51,7 +51,7 @@ function makeRenderer(canvas){
   function upload(sc,colourOf,texOf){
     scene=sc;nB=sc?sc.segs.length:0;nF=sc?sc.fol.length:0;if(!sc)return;
     const B=new Float32Array(nB*14);sc.segs.forEach((s,i)=>{const c=colourOf(s,sc.D),o=i*14;B.set(s.a,o);B.set(s.b,o+3);B[o+6]=s.ra;B[o+7]=s.rb;B.set(c,o+8);B[o+11]=s.sa;B[o+12]=s.sb;B[o+13]=texOf(s)});
-    const Dm=new Float32Array(nB*12);sc.segs.forEach((s,i)=>{const o=i*12;Dm.set(s.b,o);Dm.set(norm(sub(s.b,s.a)),o+3);Dm[o+6]=s.rb;Dm.set(B.subarray(i*14+8,i*14+11),o+7);Dm[o+10]=s.sb;Dm[o+11]=B[i*14+13]});
+    const Dm=new Float32Array(nB*13);sc.segs.forEach((s,i)=>{const o=i*13;Dm.set(s.b,o);Dm.set(norm(sub(s.b,s.a)),o+3);Dm[o+6]=s.rb;Dm.set(B.subarray(i*14+8,i*14+11),o+7);Dm[o+10]=s.sb;Dm[o+11]=B[i*14+13];Dm[o+12]=s.ra});
     gl.bindBuffer(gl.ARRAY_BUFFER,ibD);gl.bufferData(gl.ARRAY_BUFFER,Dm,gl.STATIC_DRAW);
     const F=new Float32Array(nF*11);sc.fol.forEach((f,i)=>{const o=i*11;F.set(f.b,o);F.set(f.t,o+3);F[o+6]=f.w;F.set(f.c,o+7);F[o+10]=f.k});
     gl.bindBuffer(gl.ARRAY_BUFFER,ibB);gl.bufferData(gl.ARRAY_BUFFER,B,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,ibF);gl.bufferData(gl.ARRAY_BUFFER,F,gl.STATIC_DRAW);

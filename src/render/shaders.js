@@ -46,10 +46,10 @@ void main(){
   c+=tx*(1.0-fur)*vec3(0.035,0.012,0.0);
   if(kind==2){          /* birch: chalk white, dark horizontal lenticel dashes, black fissured base */
     float low=1.0-smoothstep(5.0,20.0,S),fis=(1.0-smoothstep(0.02,0.15,edge(vec2(U,S/2.0),vCells)))*low;
-    float ds=dash(vec2(U*1.2,S*1.3),0.4,0.36,0.045);
+    float bp=floor(vCells*1.2+0.5),ds=dash(vec2(vUV.x*bp,S*1.3),0.4,0.36,0.045);
     c=base*(1.0-0.72*ds*tx)*(1.0-0.85*fis*tx);c=mix(c,c*vec3(0.5,0.48,0.46),low*0.55*tx);
   }else if(kind==3){    /* oak: long deep vertical ridges */
-    float ro=1.0-smoothstep(0.02,0.3,edge(vec2(U*1.6,S/7.0),vCells*1.6));
+    float op=floor(vCells*1.6+0.5),ro=1.0-smoothstep(0.02,0.3,edge(vec2(vUV.x*op,S/7.0),op));   /* whole cells round the stem, so no seam */
     c=base*mix(1.0,mix(1.12,0.25,ro)*(0.88+0.24*gr),tx);
   }else if(kind==4){    /* beech: smooth silver-grey, faint large mottling */
     c=base*mix(1.0,0.9+0.2*vnp(vec2(U,S/3.0),vCells),tx);
@@ -68,7 +68,7 @@ void main(){
 }`;
 const DOME_VS=`#version 300 es
 layout(location=0) in vec4 aS;
-layout(location=1) in vec3 iP;layout(location=2) in vec3 iT;layout(location=3) in float iR;layout(location=4) in vec3 iC;layout(location=5) in float iS;layout(location=6) in float iX;
+layout(location=1) in vec3 iP;layout(location=2) in vec3 iT;layout(location=3) in float iR;layout(location=4) in vec3 iC;layout(location=5) in float iS;layout(location=6) in float iX;layout(location=7) in float iRa;
 uniform mat4 uVP;uniform vec3 uL;uniform float uFlat,uGy;
 out vec3 vN,vC;out vec2 vUV;out float vX;flat out float vCells;
 void main(){
@@ -76,7 +76,7 @@ void main(){
   vec3 N=normalize(cross(T,up)),B=cross(T,N),n=N*aS.x+B*aS.y+T*aS.z;   /* same frame as the tube, so bark plates carry on */
   vec3 p=iP+n*iR*0.992;                                                 /* just inside the tube wall: no z-fighting */
   if(uFlat>0.5){p-=uL*((p.y-uGy)/uL.y);p.y=uGy+0.01;}
-  vN=n;vC=iC;vX=iX;vCells=max(3.0,floor(6.2831853*iR/1.1+0.5));
+  vN=n;vC=iC;vX=iX;vCells=max(3.0,floor(6.2831853*iRa/1.1+0.5));   /* the tube's own count, from its start radius */
   vUV=vec2(aS.w,iS+aS.z*iR);
   gl_Position=uVP*vec4(p,1.0);
 }`;

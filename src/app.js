@@ -1,6 +1,5 @@
 {
 const $=id=>document.getElementById(id);
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function guardSlider(el){                     /* touch: a slider moves only on a sideways drag, so the page can scroll */
   let g=null;
   el.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;g={v0:el.value,x:e.clientX,y:e.clientY,ok:false}},true);
@@ -66,7 +65,7 @@ function fieldRow(m,k,f){
     '<button type="button" class="prov"></button>'+(f.type==='bool'||f.type==='enum'?'<span></span>':'<output></output>')+ctrl+'<p class="wn" hidden></p>';
   const el=w.querySelector('#'+id);if(el.type==='range')guardSlider(el);
   el.addEventListener(el.type==='range'?'input':'change',()=>{(U[m]=U[m]||{})[k]=f.type==='bool'?el.checked:f.type==='enum'?el.value:+el.value;changed(false)});
-  w.querySelector('.prov').addEventListener('click',()=>{if(!U[m]||!(k in U[m]))return;delete U[m][k];if(!Object.keys(U[m]).length)delete U[m];changed(false,true)});
+  w.querySelector('.prov').addEventListener('click',()=>{if(!U[m]||!(k in U[m]))return;delete U[m][k];if(!Object.keys(U[m]).length)delete U[m];changed(false)});
   return w;
 }
 function renderMods(){
@@ -105,8 +104,8 @@ function refreshMeta(){
   });
   const st=$('status'),cl=CLASSES[RS.R.class]||{},cnt={you:0,species:0,class:0,core:0};Object.values(RS.prov).forEach(l=>cnt[l]++);
   const spec=byId(P.species),parts=[];
-  if(spec.lineage){const L=spec.lineage,nm=id=>{const s=byId(id);return s?s.name:id};
-    parts.push('<p class="lin">Bred: '+(L.op==='mutate'?'mutation of '+esc(nm(L.parents[0]))+', amount '+esc(L.amount):esc(L.op)+' of '+esc(nm(L.parents[0]))+' × '+esc(nm(L.parents[1]))+(L.op==='blend'?', t '+esc(L.t):''))+'</p>')}
+  if(spec.lineage){const L=spec.lineage,nm=i=>{const id=L.parents[i],s=byId(id);return(s?s.name:id)+((L.edited||[]).includes(i)?' (edited)':'')};
+    parts.push('<p class="lin">Bred: '+(L.op==='mutate'?'mutation of '+esc(nm(0))+', amount '+esc(L.amount):esc(L.op)+' of '+esc(nm(0))+' × '+esc(nm(1))+(L.op==='blend'?', t '+esc(L.t):''))+'</p>')}
   if(RS.errors.length)parts.push('<p class="st-err">Invalid, not grown:</p><ul class="st-err">'+RS.errors.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul>');
   else if(cl.natural)parts.push(RS.warnings.length?'<p class="st-warn">'+RS.warnings.length+' value'+(RS.warnings.length>1?'s':'')+' outside the natural '+esc(cl.label.toLowerCase())+' ranges. That is allowed, as advice. Set the class to Experimental to mark it intentional.</p>':'<p class="st-ok">Valid, and inside the natural '+esc(cl.label.toLowerCase())+' ranges.</p>');
   else if(RS.R.class==='experimental')parts.push('<p class="st-alien">Experimental: '+(RS.alien.length?RS.alien.length+' alien trait'+(RS.alien.length>1?'s':'')+', outside every natural class.':'no alien traits yet; every value fits some natural class.')+'</p>');
@@ -123,7 +122,7 @@ function refreshMeta(){
   $('delbred').hidden=!spec.bred;
 }
 function recompute(){RS=resolve(byId(P.species),U);E=RS.errors.length?null:toEngine(RS.R,P.seed,P.colour)}
-function changed(structural,resetRow){
+function changed(structural){
   const before=RS.R.class;recompute();
   if(structural||RS.R.class!==before)renderMods();
   refreshMeta();schedule();
@@ -134,14 +133,16 @@ function loadSpecies(id){
 }
 
 /* ---------- view controls ---------- */
-const VIEWONLY=new Set(['auto','shadow','persp','showFol','barkMap','sides','review']);
 ['showFol','barkMap','review','shadow','auto','sides','persp'].forEach(id=>{const el=$(id),o=$('o_'+id);if(o)o.textContent=String(P[id]);
   el.addEventListener(el.type==='checkbox'?'change':'input',()=>{P[id]=el.type==='checkbox'?el.checked:+el.value;if(o)o.textContent=String(P[id]);
     if(id==='sides'&&RM)RM.setSides(P.sides);dirty=true})});
 $('colour').addEventListener('change',e=>{P.colour=e.target.value;recompute();schedule()});
 $('species').addEventListener('change',e=>loadSpecies(e.target.value));
-$('cls').addEventListener('change',e=>{const sc=byId(P.species).class;if(e.target.value===sc)delete U.class;else U.class=e.target.value;changed(true)});
-$('resetP').onclick=()=>{U={};changed(true)};
+/* a class switch can change an inherited kind; your edits for the old kind would be errors with no row to undo them */
+function dropOrphans(){Object.keys(MODULES).filter(m=>MODULES[m].variant&&U[m]).forEach(m=>{const fs=fieldsOf(m,RS.R[m].kind);
+  Object.keys(U[m]).forEach(k=>{if(k!=='kind'&&!fs[k])delete U[m][k]});if(!Object.keys(U[m]).length)delete U[m]})}
+$('cls').addEventListener('change',e=>{const sc=byId(P.species).class;if(e.target.value===sc)delete U.class;else U.class=e.target.value;recompute();dropOrphans();changed(true)});
+$('resetP').onclick=()=>{U={};changed(true);fillClass()};
 $('seed').addEventListener('change',e=>{P.seed=clamp(Math.round(+e.target.value)||1,1,999);e.target.value=P.seed;recompute();schedule()});
 $('reseed').onclick=()=>{P.seed=1+Math.floor(Math.random()*999);$('seed').value=P.seed;recompute();schedule()};
 $('noiseOff').onclick=()=>{U.noise=Object.assign(U.noise||{},{jitter:0,lenNoise:0,death:0,wobble:0});changed(false)};
@@ -167,9 +168,9 @@ document.querySelectorAll('input[name=op]').forEach(r=>r.addEventListener('chang
 ['bt','bm'].forEach(id=>{const el=$(id),o=$('o_'+id);guardSlider(el);const f=()=>o.textContent=(+el.value).toFixed(2);f();el.addEventListener('input',f)});
 function fillParents(){
   const opts='<option value="@current">Current, with your edits</option>'+LIB.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');
-  const a=$('pa').value||'@current',b=$('pb').value||'maple';$('pa').innerHTML=opts;$('pb').innerHTML=opts;$('pa').value=a;$('pb').value=byId(b)||b==='@current'?b:'maple';
+  const a=$('pa').value||'@current',b=$('pb').value||'maple';$('pa').innerHTML=opts;$('pb').innerHTML=opts;$('pa').value=byId(a)||a==='@current'?a:'@current';$('pb').value=byId(b)||b==='@current'?b:'maple';
 }
-function parentR(sel){const v=$(sel).value;if(v==='@current'){const s=byId(P.species);return Object.assign({},RS.R,{id:s.id+(Object.keys(U).length?'*':''),name:s.name+(Object.keys(U).length?' (edited)':'')})}
+function parentR(sel){const v=$(sel).value;if(v==='@current'){const s=byId(P.species);const ed=Object.keys(U).length>0;return Object.assign({},RS.R,{id:s.id,edited:ed,name:s.name+(ed?' (edited)':'')})}
   const r=resolve(byId(v));return Object.assign(r.R,{id:v,name:byId(v).name})}
 const short=s=>s.length>30?s.slice(0,29)+'…':s;
 $('breedBtn').onclick=()=>{
@@ -179,8 +180,8 @@ $('breedBtn').onclick=()=>{
   if(OP==='graft')child=graft(A,B,Object.assign({},PICK),{id,name:short(A.name)+' ⟂ '+short(B.name)});
   else if(OP==='blend'){const t=+$('bt').value;child=blend(A,B,t,seed,{id,name:short(A.name)+' × '+short(B.name)+' @'+t.toFixed(2)})}
   else{const a=+$('bm').value;child=mutate(A,a,seed,{id,name:short(A.name)+', mutant '+seed})}
-  child.bred=true;
-  const pv=byId(A.id.replace(/\*$/,''));if(pv&&pv.view)child.view=Object.assign({},pv.view);
+  child.bred=true;const ed=[A,B].flatMap((p,i)=>p&&p.edited?[i]:[]);if(ed.length)child.lineage.edited=ed;   /* indexes into lineage.parents */
+  const pv=byId(A.id);if(pv&&pv.view)child.view=Object.assign({},pv.view);
   LIB.push(child);saveBred();fillSpecies();fillParents();loadSpecies(id);$('bseed').value=seed+1;
   $('breedstat').textContent='Bred as '+(CLASSES[child.class]||{}).label+'. Breed seed '+seed+'; the next one is ready.';
 };
@@ -214,8 +215,8 @@ if(!RM){$('e_cv').hidden=false;$('e_cv').textContent='This browser could not sta
 let model=null,pending=false,dirty=true,GE=null;   /* GE: the last valid engine set, used for drawing */
 function readout(){
   const M=model,nn=M.fol.filter(f=>f.k===0).length,nl=M.fol.filter(f=>f.k===1).length;
-  const f=[['Tips',M.nodes.filter(n=>n.tip).length.toLocaleString()],[E.foliage==='mixed'?'Needles + leaves':E.foliage==='needles'?'Needles':'Leaves',E.foliage==='mixed'?nn.toLocaleString()+' + '+nl.toLocaleString():(E.foliage==='needles'?nn:nl).toLocaleString()],['Dead buds',M.dead.toLocaleString()],['Pruned stubs',M.pruned.toLocaleString()],['Tree height',(M.top-M.gy).toFixed(0)+' cm'],
-    ['Leader radius ratio',M.leadR.toFixed(3)],['Side radius ratio',M.sR.toFixed(3)],['Capped at 24,000',M.capped?'yes, lower generations':'no']];
+  const f=[['Tips',M.nodes.filter(n=>n.tip).length.toLocaleString()],{mixed:['Needles + leaves',nn.toLocaleString()+' + '+nl.toLocaleString()],needles:['Needles',nn.toLocaleString()],leaves:['Leaves',nl.toLocaleString()]}[E.foliage]||['Foliage','none'],['Dead buds',M.dead.toLocaleString()],['Pruned stubs',M.pruned.toLocaleString()],['Tree height',(M.top-M.gy).toFixed(0)+' cm'],
+    ['Leader radius ratio',M.leadR.toFixed(3)],['Side radius ratio',M.sR.toFixed(3)],['Capped at '+MAXN.toLocaleString(),M.capped?'yes, lower generations':'no']];
   $('facts').innerHTML=f.map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('');
   const out=[{id:0,parent:-1,kind:'trunk',pos:[0,0,0],r:+M.nodes[0].r0.toFixed(2),gen:0,order:M.nodes[0].ord}],r2=v=>Math.round(v*100)/100;
   M.nodes.forEach(n=>out.push({id:n.id+1,parent:n.parent+1,kind:n.main?'trunk':n.tip?'twig':'branch',pos:n.p1.map(r2),r:r2(n.r1),gen:n.gen,order:n.ord,years:n.tage}));
@@ -249,5 +250,5 @@ const mo=new MutationObserver(redraw);mo.observe(document.documentElement,{attri
     if(RM)RM.draw(cam,th,o);}
   requestAnimationFrame(loop);
 })();
-fillSpecies();fillParents();setOp('graft');loadSpecies(P.species);rebuild();
+fillSpecies();fillParents();setOp('graft');loadSpecies(P.species);
 }

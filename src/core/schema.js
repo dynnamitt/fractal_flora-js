@@ -161,7 +161,14 @@ function toEngine(R,seed,colour){
     needleYears:fo.years,fascicle:fo.fascicle,needleLen:fo.len,needleDens:fo.density,needleAngle:fo.spread,buds:fo.buds,
     leaves:fo.perTip,leafSize:fo.size,seed:seed|0,colour:colour||'bark'};
 }
-/* grow(spec, seed): the public entry. Refuses a spec with structural errors. */
+/**
+ * Grow a tree from a species spec: the public entry. Resolves the layers, refuses a spec with errors, builds.
+ * @param {object} spec  sparse species spec ({id, name, class, ...modules})
+ * @param {number} seed  tree seed
+ * @param {{user?: object, colour?: string}} [opts]  user: your edits layer; colour: bark colour mode
+ * @returns {object} the built model ({nodes, segs, fol, ...}) plus `resolved`, the resolve() result
+ * @throws {Error} when the spec has errors
+ */
 function grow(spec,seed,opts){
   const r=resolve(spec,opts&&opts.user);
   if(r.errors.length)throw new Error('Species “'+(spec.name||spec.id)+'” is invalid:\n'+r.errors.join('\n'));
