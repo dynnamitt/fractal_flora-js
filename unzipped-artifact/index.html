@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fractal Growth Lab</title>
+<meta name="claude:search" content="An interactive 3D WebGL lab that grows a tree from one recursive branching rule, adds world-space gravity and light, and layers seeded natural noise on top. Drag to orbit the tree with plated pine bark and instanced pine needle bundles or broad leaves, move sliders for fork angles, ratios, needle years and noise, and cut off any primary branch to measure it against the whole tree. Pick a species from conifer, broadleaf, herb or experimental alien classes, see where each value comes from, and crossbreed two species by graft, blend or mutation. A calm instrument panel, similar to an L-system or fractal tree generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm lab instrument, sibling of Bonsai Trunk Lab.
+   IDEA: a grafting bench: the whole tree, and a cutting held up beside it.
+   PICTURE: the orbiting WebGL tree fills the first screen; the stood-up cutting sits beside its measurements.
+   COLOUR and TYPE: paper and bark tones, needle green, gold for golden-ratio values, rose for the cut; IBM Plex Sans and Mono.
+   LAYOUT: sticky parameter rail on the left, tree canvas on the right, cutting and readout below. */
+:root{color-scheme:light dark;--bg:light-dark(#eceeea,#111714);--panel:light-dark(#f7f8f5,#1a221e);--ink:light-dark(#1c2420,#e6ebe7);--mute:light-dark(#5a665f,#98a59d);--line:light-dark(#cdd4ce,#2d3832);--gold:light-dark(#9a6a14,#e0ad4a);--cut:light-dark(#b8215a,#ff7aa9);--focus:light-dark(#2f6f8f,#6fb4d6);--track:light-dark(#d6dbd5,#2a342e);--canvas:light-dark(#f4f4ee,#0d1310);--warn:light-dark(#9a5b00,#f0a640);--alien:light-dark(#7a3fb0,#c69cff);--ok:light-dark(#2f6b3c,#7cc98d);--nat:light-dark(#a7b5a4,#4d6655)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 'IBM Plex Sans',system-ui,sans-serif;overflow-x:clip}
+h1,h2{text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{max-width:1500px;margin:0 auto;padding:16px;display:grid;grid-template-columns:316px minmax(0,1fr);gap:16px}
+.top{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+.top h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.01em}
+.top p{margin:0;color:var(--mute);max-width:78ch}
+.controls{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 12px 12px;align-self:start;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+.topset{padding:8px 0 10px;border-bottom:1px solid var(--line)}
+.toggles{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 2px}
+.tog{display:flex;align-items:center;gap:8px;min-height:36px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:12.5px;cursor:pointer}
+.tog input{width:16px;height:16px;margin:0;accent-color:var(--gold);flex:none}
+.tog:has(input:checked){border-color:var(--gold)}
+.treehead{margin:10px 0 2px;font-size:11.5px;color:var(--mute)}
+summary{cursor:pointer;font-weight:600;font-size:13px;padding:6px 0;min-height:32px;list-style:none;display:flex;align-items:center;gap:8px}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";flex:none;width:7px;height:7px;border-right:1.5px solid var(--mute);border-bottom:1.5px solid var(--mute);transform:rotate(-45deg);transition:transform .15s;margin:0 2px}
+details[open]>summary::before{transform:rotate(45deg)}
+summary .cnt{margin-left:auto;font:400 11px 'IBM Plex Mono',monospace;color:var(--mute)}
+details.node{border-bottom:1px solid var(--line)}
+details.node:last-of-type{border-bottom:0}
+details.node>:not(summary){margin-left:7px;padding-left:12px;border-left:1px solid var(--line)}
+details.node[open]{padding-bottom:6px}
+summary:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.gnote{margin:2px 0 4px;font-size:12px;color:var(--mute)}
+.row{--thumb:16px;display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:center;padding:7px 0}
+.row output{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.row .lab{font-size:12.5px}
+.row.key .lab{font-weight:600;font-size:13px}
+.row.gold .lab{color:var(--gold);font-weight:500}
+.row input{grid-column:1/-1;width:100%;margin:2px 0 0}
+input[type=range]{-webkit-appearance:none;appearance:none;height:28px;background:transparent;touch-action:pan-y;accent-color:var(--gold)}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:var(--track)}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:var(--track)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:var(--thumb,16px);height:var(--thumb,16px);margin-top:calc((8px - var(--thumb,16px)) / 2);border-radius:50%;background:var(--ink);border:2px solid var(--panel)}
+input[type=range]::-moz-range-thumb{width:var(--thumb,16px);height:var(--thumb,16px);border-radius:50%;background:var(--ink);border:2px solid var(--panel)}
+details.fine{margin:4px 0 2px}
+details.fine>summary{font-weight:500;font-size:12px;color:var(--mute);min-height:28px}
+details.fine>:not(summary){margin-left:7px;padding-left:12px;border-left:1px dashed var(--line)}
+.sel{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.sel label{font-size:12.5px}
+select{font:inherit;padding:6px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+.chk{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:12.5px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+button{font:inherit;font-size:12.5px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mute)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.card header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12.5px}
+.card header b{font-weight:600}
+.card header span{color:var(--mute)}
+.stage{display:flex;position:relative}
+.stage canvas{flex:1;display:block;width:100%;background:var(--canvas)}
+.empty{position:absolute;inset:0 44px 0 0;display:grid;place-items:center;color:var(--mute);font-size:13px;pointer-events:none;text-align:center;padding:16px}
+.empty[hidden]{display:none}
+.gutter{display:none;flex:none;width:44px;border-left:1px solid var(--line);background:repeating-linear-gradient(180deg,transparent 0 10px,var(--line) 10px 11px);color:var(--mute);font-size:10.5px;writing-mode:vertical-rl;text-align:center;letter-spacing:.08em;padding:8px 0;user-select:none}
+.tools{display:flex;flex-wrap:wrap;gap:4px}
+.tools button{padding:3px 9px}
+#cv{height:600px;cursor:grab;touch-action:pan-y}
+#cv.drag{cursor:grabbing}
+#ci{height:400px}
+.lower{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.cutbar{display:flex;align-items:center;gap:8px;flex:1 1 220px}
+.onstage{position:absolute;left:12px;bottom:12px;padding:6px 12px;min-height:36px;background:color-mix(in srgb,var(--panel) 88%,transparent);border-color:var(--line);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.cardfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line)}
+.cardfoot .tog{flex:0 1 auto}
+.lockmsg{display:none}
+.cutcard.locked{align-self:start}
+.cutcard.locked .stage,.cutcard.locked .cap,.cutcard.locked .cutbar{display:none}
+.cutcard.locked .lockmsg{display:inline}
+.cutcard.locked header b::before{content:"";display:inline-block;width:9px;height:7px;margin-right:7px;border:1.5px solid var(--mute);border-radius:2px;vertical-align:0;box-shadow:0 -4px 0 -1.5px var(--panel),0 -4px 0 0 var(--mute)}
+.cutbar input{flex:1;--thumb:16px}
+.cutbar output{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--cut);white-space:nowrap}
+.cap{margin:0;padding:8px 12px;font-size:12px;color:var(--mute);border-top:1px solid var(--line)}
+.verdict{margin:12px 12px 4px;padding:10px 12px;border-left:3px solid var(--cut);background:var(--bg);font-size:13.5px}
+table{border-collapse:collapse;width:calc(100% - 24px);margin:8px 12px;font-size:12.5px}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;font-family:'IBM Plex Mono',monospace}
+th{font-family:inherit;font-weight:500;color:var(--mute)}
+th:first-child,td:first-child{text-align:left;font-family:'IBM Plex Sans',system-ui,sans-serif}
+td.c{color:var(--cut)}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px 12px;margin:8px 12px 12px}
+.facts div{font-size:11.5px;color:var(--mute)}
+.facts b{display:block;font:500 13px 'IBM Plex Mono',monospace;color:var(--ink)}
+.note{font-size:12px;color:var(--mute);margin:0 12px 8px}
+textarea{width:calc(100% - 24px);margin:0 12px 12px;height:100px;font:11.5px/1.35 'IBM Plex Mono',monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px}
+
+.row{grid-template-columns:1fr auto auto}
+.row select{grid-column:1/-1;margin-top:4px}
+.chkl{display:flex;align-items:center;gap:8px}.chkl input{width:16px;height:16px;margin:0;accent-color:var(--gold)}
+.prov{font:500 10.5px 'IBM Plex Mono',monospace;padding:1px 7px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--mute);font-style:normal;cursor:default;line-height:1.5}
+button.prov{min-height:0}
+.prov.p-you{border-color:var(--gold);color:var(--gold);cursor:pointer}
+.prov.p-species{color:var(--ink);border-color:var(--mute)}
+.prov.p-class{border-style:dashed}
+.prov.p-core{opacity:.75;border-style:dotted}
+.row.p-dim .lab{color:var(--mute)}
+.wn{grid-column:1/-1;margin:2px 0 0;font-size:11.5px;color:var(--warn)}
+.row.warn .lab{color:var(--warn)}
+.row.alien .wn{color:var(--alien)}.row.alien .lab{color:var(--alien)}
+input[type=range].nat::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--track) var(--a),var(--nat) var(--a) var(--b),var(--track) var(--b))}
+input[type=range].nat::-moz-range-track{background:linear-gradient(90deg,var(--track) var(--a),var(--nat) var(--a) var(--b),var(--track) var(--b))}
+.kindtag{font-style:normal;font-weight:400;color:var(--mute);font-size:12px;margin-left:4px}
+.treehead{display:flex;flex-direction:column;gap:4px;margin:12px 0 4px}.treehead b{color:var(--ink);font-size:12.5px}
+.treehead .prov{padding:0 5px}
+.seedl{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute)}
+.seedl input{width:64px;font:12px 'IBM Plex Mono',monospace;padding:5px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+.status{font-size:12.5px;border-left:3px solid var(--line);padding:2px 0 2px 10px;margin-top:4px}
+.status p{margin:4px 0}.status ul{margin:2px 0;padding-left:18px}
+.st-ok{color:var(--ok)}.st-warn{color:var(--warn)}.st-err{color:var(--cut)}.st-alien{color:var(--alien)}.st-info,.st-count,.lin{color:var(--mute);font-size:11.5px}
+.lin{color:var(--ink)!important}
+.tags{display:flex;flex-wrap:wrap;gap:4px}
+.atag{font:11px 'IBM Plex Mono',monospace;color:var(--alien);border:1px solid var(--alien);border-radius:10px;padding:1px 7px}
+.breed{margin-top:16px}
+.breed [hidden],.controls [hidden]{display:none!important}
+.atag{white-space:normal}
+.bgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 20px;padding:8px 12px 4px}
+.bcol .note{margin:6px 0}.bcol textarea{width:100%;margin:0;height:260px}
+.lbl{font-size:12px;color:var(--mute);margin:6px 0}
+.pp{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg{display:flex;gap:6px;margin:8px 0}
+.seg label{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:12.5px;cursor:pointer}
+.seg label:has(input:checked){border-color:var(--gold);color:var(--gold)}
+.seg input{accent-color:var(--gold);margin:0}
+.gpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.gp{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12.5px;padding:4px 6px 4px 10px;border:1px solid var(--line);border-radius:6px}
+.ab{display:flex}.ab button{padding:3px 10px;border-radius:0;font:500 12px 'IBM Plex Mono',monospace}
+.ab button:first-child{border-radius:5px 0 0 5px}.ab button:last-child{border-radius:0 5px 5px 0;margin-left:-1px}
+.ab button[aria-pressed=true]{background:var(--gold);color:var(--panel);border-color:var(--gold)}
+button.primary{border-color:var(--gold);color:var(--gold);font-weight:600}
+@media (max-width:1100px){.bgrid{grid-template-columns:minmax(0,1fr)}}
+@media (pointer:coarse){.row{--thumb:24px;padding:11px 0}.row input{height:36px;width:calc(100% - 36px)}.gutter{display:block}#cv{height:460px}}
+@media (max-width:1100px){.app{grid-template-columns:minmax(0,1fr)}.controls{position:static;max-height:none}.lower{grid-template-columns:minmax(0,1fr)}.gutter{display:block}#cv{height:440px}#ci{height:340px}}
+@media (min-width:1101px) and (pointer:fine){.empty{inset:0}}
+</style>
+
+<main class="app">
+  <div class="top">
+    <h1>Fractal Growth Lab</h1>
+    <p>One branch rule, applied at every scale in 3D. Relative rules make the tree self-similar; gravity, light and seeded noise make it look grown. Needles live only on the youngest shoots. Cut off any primary branch to test whether it is a mini tree.</p>
+  </div>
+
+  <aside class="controls" id="controls" aria-label="Parameters"></aside>
+
+  <div>
+    <section class="card">
+      <header><b>Tree</b><span id="hint">drag to orbit, click then scroll to zoom</span>
+        <span class="tools"><button data-v="front">Front</button><button data-v="side">Side</button><button data-v="top">Top</button><button data-v="orbit">3/4</button><button id="zout" aria-label="Zoom out">−</button><button id="zin" aria-label="Zoom in">+</button></span></header>
+      <div class="stage"><canvas id="cv" tabindex="0" aria-label="Orbitable 3D tree rendered with WebGL"></canvas><div class="empty" id="e_cv" hidden></div><button type="button" id="reseed" class="onstage">New seed</button><div class="gutter" aria-hidden="true">scroll here</div></div>
+      <div class="cardfoot"><label class="tog sw" for="cutOn"><input type="checkbox" id="cutOn"><span>Cutting: test a primary branch as a mini tree</span></label></div>
+    </section>
+
+    <div class="lower">
+      <section class="card cutcard locked" id="cutcard">
+        <header><b>The cutting</b><span class="lockmsg">Locked. Turn on Cutting below the tree.</span><label class="cutbar" for="cut"><span>Primary branch</span><input type="range" id="cut" min="0" max="1" step="1" value="2"><output id="o_cut"></output></label></header>
+        <div class="stage"><canvas id="ci" aria-label="The cut branch stood upright and scaled to fill the view"></canvas><div class="empty" id="e_ci" hidden></div><div class="gutter" aria-hidden="true">scroll here</div></div>
+        <p class="cap" id="cutcap"></p>
+      </section>
+
+      <section class="card">
+        <header><b>Is it a mini tree?</b><span>Horton–Strahler measures</span></header>
+        <p class="verdict" id="verdict" role="status"></p>
+        <table>
+          <thead><tr><th>Measure</th><th>Whole tree</th><th>Cut branch</th></tr></thead>
+          <tbody id="mt"></tbody>
+        </table>
+        <p class="note">Bifurcation ratio: how many branches of each order there are per branch of the next order up. Length ratio: how much longer each order is than the one below it. A branch is a statistical mini tree when these match the whole tree. It is an exact copy only when both spreads are zero too.</p>
+        <div class="facts" id="facts"></div>
+        <div class="btns" style="margin:0 12px 12px"><button id="copyjson">Copy skeleton JSON</button><span id="copystat" class="note" style="align-self:center;margin:0"></span></div>
+        <textarea id="json" readonly hidden aria-label="Skeleton JSON"></textarea>
+      </section>
+    </div>
+
+    <section class="card breed">
+      <header><b>Crossbreed</b><span>Every operator works on two valid parents, so the child is valid by construction</span></header>
+      <div class="bgrid">
+        <div class="bcol">
+          <div class="pp"><div class="sel"><label for="pa">Parent A</label><select id="pa"></select></div><div class="sel" id="pbwrap"><label for="pb">Parent B</label><select id="pb"></select></div></div>
+          <div class="seg" role="radiogroup" aria-label="Operator"><label><input type="radio" name="op" value="graft" checked> Graft</label><label><input type="radio" name="op" value="blend"> Blend</label><label><input type="radio" name="op" value="mutate"> Mutate A</label></div>
+          <div id="opgraft" class="gpick"></div>
+          <div id="opblend" hidden><div class="row"><label class="lab" for="bt">Mix t (0 = A, 1 = B)</label><output id="o_bt"></output><input type="range" id="bt" min="0" max="1" step="0.01" value="0.5"></div></div>
+          <div id="opmut" hidden><div class="row"><label class="lab" for="bm">Mutation amount</label><output id="o_bm"></output><input type="range" id="bm" min="0" max="1" step="0.01" value="0.4"></div></div>
+          <p class="note" id="opnote"></p>
+          <div class="btns"><button id="breedBtn" class="primary">Breed and grow</button><label class="seedl" for="bseed">Breed seed <input type="number" id="bseed" min="1" max="9999" value="1"></label></div>
+          <p class="note" id="breedstat" role="status"></p>
+          <p class="note">The child keeps its parents’ class only when both parents share it and it stays inside that class’s natural ranges; otherwise it becomes Experimental. Bred species are kept in this browser.</p>
+        </div>
+        <div class="bcol">
+          <p class="lbl">The current species with your edits, as a sparse spec: only what differs from the core and class defaults.</p>
+          <textarea id="specjson" readonly aria-label="Species spec JSON"></textarea>
+          <div class="btns"><button id="copyspec">Copy spec JSON</button><button id="delbred" hidden>Remove this bred species</button><span id="specstat" class="note"></span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+//#PURE-START
+const PHI=(1+Math.sqrt(5))/2,GA=2*Math.PI/(PHI*PHI),D2R=Math.PI/180;
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const vlen=a=>Math.hypot(a[0],a[1],a[2]),norm=a=>{const l=vlen(a)||1;return[a[0]/l,a[1]/l,a[2]/l]},clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const lerp3=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+function hsl(h,s,l){s/=100;l/=100;const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12;return l-a*Math.max(-1,Math.min(k-3,9-k,1))};return[f(0),f(8),f(4)]}
+function mulberry(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
+/* child key from parent key: every branch gets its own random stream, keyed by its path in the tree */
+function hk(a,b){let h=(Math.imul(a>>>0,0x9e3779b1)^Math.imul((b+0x632be5ab)>>>0,0x85ebca77))>>>0;h^=h>>>16;h=Math.imul(h,0x7feb352d);h^=h>>>15;h=Math.imul(h,0x846ca68b);h^=h>>>16;return h>>>0}
+const gs=r=>(r()+r()+r()-1.5)*2;                       /* near-Gaussian, sd 1 */
+function rot(v,k,a){const c=Math.cos(a),s=Math.sin(a),d=dot(k,v)*(1-c),x=cross(k,v);return[v[0]*c+x[0]*s+k[0]*d,v[1]*c+x[1]*s+k[1]*d,v[2]*c+x[2]*s+k[2]*d]}
+function reorth(N,T){let n=sub(N,mul(T,dot(N,T)));if(vlen(n)<1e-6)n=cross(T,Math.abs(T[0])<0.9?[1,0,0]:[0,0,1]);return norm(n)}
+function bounds(segs,fol){
+  const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9],eat=p=>{for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],p[i]);hi[i]=Math.max(hi[i],p[i])}};
+  segs.forEach(s=>{eat(s.a);eat(s.b)});fol.forEach(f=>eat(f.t));
+  const c=mul(add(lo,hi),0.5);let R=1;segs.forEach(s=>{R=Math.max(R,vlen(sub(s.b,c)),vlen(sub(s.a,c)))});fol.forEach(f=>{R=Math.max(R,vlen(sub(f.t,c)))});
+  return{center:c,R:R*1.04,gy:Math.min(lo[1],0),top:hi[1]};
+}
+
+/* With K children, K-1 side branches share the parent's area with the leader. If they take too much, the leader
+   starves and the tree stops growing, so the side ratio is capped so the leader keeps LEAD_MIN of the radius. */
+const LEAD_MIN=0.4,sideMax=K=>Math.sqrt((1-LEAD_MIN*LEAD_MIN)/(K-1));
+function build(P){
+  const D=Math.max(1,P.depth|0),K=P.kids|0,planar=P.phyllo==='planar',MAXN=24000;
+  const sR=Math.min(P.radSide,sideMax(K)),leadR=Math.sqrt(1-(K-1)*sR*sR);   /* Leonardo: sum of r^2 kept; the leader never drops below LEAD_MIN */
+  const KIDS=K===2?[{lead:true,s:-P.deflect,phi:0,rr:leadR,lr:P.lenLead},{lead:false,s:1,phi:0,rr:sR,lr:P.lenSide}]
+    :[{lead:true,s:0,phi:0,rr:leadR,lr:P.lenLead}].concat(Array.from({length:K-1},(_,c)=>({lead:false,s:1,phi:2*Math.PI*c/(K-1),rr:sR,lr:P.lenSide})));
+  const nodes=[],segs=[];let dead=0,pruned=0,capped=false;
+  /* self-pruning: shaded low side branches die back to a stub. The tree's height isn't known while it grows,
+     so it is estimated from the leader's length series. */
+  const Hest=P.lenLead>=0.999?P.trunkLen*(D+1):P.trunkLen*(1-Math.pow(P.lenLead,D+1))/(1-P.lenLead),h0=(P.prune||0)*Hest;
+  const Q=[{parent:-1,p:[0,0,0],T:[0,1,0],N:[0,0,1],len:P.trunkLen,r:P.baseR,gen:0,key:hk(P.seed|0,0x5eed),roll:0,lead:true,main:true,ang:0,s0:0}];
+  for(let qi=0;qi<Q.length;qi++){
+    if(nodes.length>=MAXN){capped=true;break;}
+    const q=Q[qi],id=nodes.length,n=q.gen<2?6:q.gen<5?4:q.gen<8?2:1,age=(D-q.gen)/D,youth=(q.gen/D)**2;
+    const wr=mulberry(q.key^0x51ed27);let p=q.p,T=q.T,N=q.N;const pts=[p];
+    for(let i=0;i<n;i++){
+      /* ABSOLUTE rules, world space: gravity bends old wood by its lever arm, light lifts young tips */
+      const g1=gs(wr),g2=gs(wr),B=cross(T,N),hz=Math.sqrt(Math.max(0,1-T[1]*T[1]));
+      const dy=(P.light*youth-P.gravity*age*hz)*1.4/n,wb=P.wobble/Math.sqrt(n);
+      let d=add(T,[0,dy,0]);d=add(d,mul(B,g2*wb));if(!planar)d=add(d,mul(N,g1*wb));
+      T=norm(d);N=reorth(N,T);p=add(p,mul(T,q.len/n));pts.push(p);
+    }
+    /* continuous taper: the segment narrows to the leader's start radius, so the axis has no step at the fork */
+    const r1=q.stub?q.r*0.55:q.r*(P.contTaper?leadR:0.94),node={id,parent:q.parent,gen:q.gen,lead:q.lead,main:q.main,p0:q.p,p1:p,pts,T,key:q.key,len:q.len,r0:q.r,r1,kids:[],ang:q.ang,tip:false,dir0:norm(sub(pts[1],pts[0]))};
+    nodes.push(node);if(q.parent>=0)nodes[q.parent].kids.push(id);
+    for(let i=0;i<n;i++)segs.push({a:pts[i],b:pts[i+1],ra:q.r+(r1-q.r)*i/n,rb:q.r+(r1-q.r)*(i+1)/n,sa:q.s0+q.len*i/n,sb:q.s0+q.len*(i+1)/n,id,gen:q.gen});
+    if(q.stub)node.stub=true;
+    let spawned=0;
+    if(q.gen<D&&r1>=P.minR&&!q.stub){
+      /* RELATIVE rules, in the parent's own frame: these are what repeat at every scale */
+      const kr=mulberry(q.key^0x2c1b3c6d),dr=[];for(let c=0;c<Math.max(3,K);c++)dr.push([gs(kr),gs(kr),gs(kr),kr()]);
+      const roll=planar?0:q.roll+(P.phyllo==='golden'?GA:P.phyllo==='decussate'?Math.PI/2:kr()*2*Math.PI);
+      const T1=rot(T,N,P.curl*D2R);
+      KIDS.forEach((k,c)=>{
+        const d=dr[c],die=P.death*Math.pow((q.gen+1)/D,1.5)*(k.lead?0.35:1);
+        if(d[3]<die){dead++;return;}
+        const phi=roll+k.phi+(planar?0:d[1]*P.jitter*D2R),A=rot(N,T1,phi);
+        const th=k.s*P.angle*D2R+d[0]*P.jitter*D2R*(k.lead?0.5:1);
+        const cT=norm(rot(T1,A,th)),cN=reorth(rot(N,A,th),cT);
+        /* a side branch starting low in the shade becomes a short dead stub (own random stream, so other trees don't change) */
+        const stub=!k.lead&&h0>0&&p[1]<h0*(0.85+0.3*mulberry(hk(q.key,c+1)^0x5ab1e)());
+        if(stub)pruned++;
+        const cl=q.len*k.lr*Math.exp(d[2]*P.lenNoise),cr=P.contTaper?(k.lead?r1:q.r*k.rr):r1*k.rr;
+        Q.push({parent:id,p,T:cT,N:cN,stub,len:stub?Math.min(cl,cr*2.5):cl,r:cr,gen:q.gen+1,key:hk(q.key,c+1),roll:phi,lead:k.lead,main:q.main&&k.lead,ang:Math.acos(clamp(dot(cT,T),-1,1))/D2R,s0:q.s0+q.len});
+        spawned++;
+      });
+    }
+    if(!spawned)node.tip=true;
+  }
+  /* Strahler order (tips 1; +1 where two children share the max), and shoot age in years from the nearest tip */
+  for(let i=nodes.length-1;i>=0;i--){const nd=nodes[i];if(!nd.kids.length){nd.ord=1;nd.tage=nd.stub?99:0;continue}   /* a dead stub keeps no wood young */let m=0,c=0,a=99;
+    nd.kids.forEach(k=>{const o=nodes[k].ord;if(o>m){m=o;c=1}else if(o===m)c++;a=Math.min(a,nodes[k].tage+1)});nd.ord=c>1?m+1:m;nd.tage=a;}
+  segs.forEach(s=>{s.o=nodes[s.id].ord});
+  const primaries=nodes.filter(n=>!n.main&&!n.stub&&n.parent>=0&&nodes[n.parent].main).sort((a,b)=>a.gen-b.gen||a.p0[1]-b.p0[1]);
+  const M={nodes,segs,dead,pruned,capped,leadR,sR,primaries,D};
+  M.fol=foliage(M,P);
+  return Object.assign(M,bounds(segs,M.fol));
+}
+
+/* Foliage cards: each is a base point, a tip point, a width and a colour.
+   Needles: bundles (fascicles) spiral round the youngest shoots at the golden angle; each generation counts as one year of growth.
+   k: 0 needle, 1 leaf, 2 bud. */
+const NEEDLE_YEARS=[[0.52,0.62,0.22],[0.16,0.31,0.14],[0.11,0.24,0.13],[0.10,0.21,0.13],[0.09,0.19,0.12]];
+function foliage(M,P){
+  const F=[],planar=P.phyllo==='planar',mode=P.colour,MAXF=160000,cream=j=>hsl(44,70,92-j*14);
+  for(const nd of M.nodes){
+    if(F.length>MAXF)break;
+    if(nd.stub)continue;   /* dead stubs carry no foliage */
+    const r=mulberry(nd.key^0x3d1e5a);
+    if(P.foliage==='needles'||P.foliage==='mixed')needles:{
+      const yr=nd.tage;if(yr>=P.needleYears)break needles;          /* older wood is bare: needles shed after a few years */
+      const n=nd.pts.length-1,nb=Math.max(1,Math.round(nd.len*P.needleDens)),az0=r()*6.2832;
+      for(let i=0;i<nb;i++){
+        const s=0.1+0.9*(i+0.5)/nb,f=s*n,k=Math.min(n-1,Math.floor(f)),u=f-k;
+        const pos=add(nd.pts[k],mul(sub(nd.pts[k+1],nd.pts[k]),u)),T=norm(sub(nd.pts[k+1],nd.pts[k]));
+        const N0=reorth([0,1,0],T),B0=cross(T,N0),az=az0+i*GA,o=add(mul(N0,Math.cos(az)),mul(B0,Math.sin(az)));
+        /* young needles hug the shoot and point forward; older ones open out; all lean a little toward the light */
+        const sp=(yr===0?P.needleAngle*0.55:P.needleAngle*(1+0.1*(yr-1)))*D2R*(1+gs(r)*0.12);
+        const dir=norm(add(add(mul(T,Math.cos(sp)),mul(o,Math.sin(sp))),[0,0.22-0.08*yr,0]));
+        const p1=reorth(T,dir),p2=cross(dir,p1),L0=P.needleLen*(yr===0?0.7*(1-0.4*s*s):1-0.15*s*s);
+        const fading=yr===P.needleYears-1&&P.needleYears>=3&&r()<0.18;   /* the oldest year yellows before it drops */
+        for(let fz=0;fz<P.fascicle;fz++){
+          const ph=fz/P.fascicle*6.2832+az,spl=P.fascicle>1?0.13:0;
+          const d=norm(add(dir,add(mul(p1,Math.cos(ph)*spl+gs(r)*0.04),mul(p2,Math.sin(ph)*spl+gs(r)*0.04))));
+          const L=L0*Math.exp(gs(r)*0.1),j=r();
+          let c;
+          if(mode==='gen')c=cream(j);else if(mode==='order')c=hsl(100,38,40+j*14);
+          else if(fading)c=[0.60,0.50,0.20];
+          else{c=mul(NEEDLE_YEARS[Math.min(yr,4)],0.85+0.3*j);if(P.fascicle>=5)c=lerp3(c,[0.17,0.28,0.31],0.45);}  /* five-needle pines read blue-grey */
+          F.push({b:pos,t:add(pos,mul(d,L)),w:0.07,c,k:0,id:nd.id});
+        }
+      }
+      if(nd.tip&&P.buds)for(let b=0;b<3;b++){const d=norm(add(nd.T,[gs(r)*0.18,0.1,gs(r)*0.18])),bl=P.needleLen*0.22*(b?0.65:1);
+        F.push({b:nd.p1,t:add(nd.p1,mul(d,bl)),w:0.28*(b?0.7:1),c:mode==='gen'?cream(0.3):[0.68,0.57,0.42],k:2,id:nd.id});}
+    }
+    if((P.foliage==='leaves'||P.foliage==='mixed')&&nd.tip){
+      for(let l=0;l<P.leaves;l++){const o=norm([gs(r),gs(r)*0.5+0.6,gs(r)*(planar?0.15:1)]),base=add(nd.p1,mul(o,P.leafSize*0.4*r())),L=P.leafSize*(0.8+0.4*r()),j=r();
+        F.push({b:base,t:add(base,mul(o,L)),w:L*0.55,c:mode==='gen'?cream(j):hsl(92+j*34,36+j*18,22+j*20),k:1,id:nd.id});}
+    }
+  }
+  return F;
+}
+
+function stats(M,root){
+  const ids=[],st=[root];while(st.length){const i=st.pop();ids.push(i);M.nodes[i].kids.forEach(k=>st.push(k))}
+  const cnt={},lenO={},angs=[],tips=[],g0=M.nodes[root].gen;
+  ids.forEach(i=>{const nd=M.nodes[i],o=nd.ord;
+    if(i===root||M.nodes[nd.parent].ord!==o)cnt[o]=(cnt[o]||0)+1;      /* a new stream starts here */
+    lenO[o]=(lenO[o]||0)+nd.len;
+    if(i!==root&&!nd.lead)angs.push(nd.ang);
+    if(nd.tip)tips.push(nd.gen-g0);});
+  const os=Object.keys(cnt).map(Number).sort((a,b)=>a-b),mean=a=>a.reduce((s,v)=>s+v,0)/(a.length||1),sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(v=>(v-m)**2)))};
+  const slope=(xs,ys)=>{const mx=mean(xs),my=mean(ys);let u=0,v=0;xs.forEach((x,i)=>{u+=(x-mx)*(ys[i]-my);v+=(x-mx)**2});return v?u/v:0};
+  const Om=os.length;
+  return{ids,Om,n:ids.length,tips:tips.length,
+    Rb:Om>1?Math.exp(-slope(os,os.map(o=>Math.log(cnt[o])))):NaN,
+    RL:Om>1?Math.exp(slope(os,os.map(o=>Math.log(lenO[o]/cnt[o])))):NaN,
+    angM:mean(angs),angS:sd(angs),tipM:mean(tips),tipS:sd(tips)};
+}
+function verdict(a,b){
+  if(!b)return'Move the slider above to cut a primary branch.';
+  if(b.Om<2)return'Too small to judge: this branch has fewer than two Strahler orders. Raise the generations or pick a lower branch.';
+  const rel=(u,v)=>Math.abs(u-v)/Math.max(1e-6,Math.abs(u)),off=[['branching ratio',rel(a.Rb,b.Rb)],['length ratio',rel(a.RL,b.RL)],['fork angle',rel(a.angM,b.angM)]].filter(d=>d[1]>0.2).map(d=>d[0]);
+  const exact=a.angS<0.5&&b.angS<0.5&&a.tipS<0.05&&b.tipS<0.05;
+  if(!off.length)return exact?'Yes, and an exact copy. With no noise every subtree repeats the whole tree, so it reads as a fractal rather than a plant.':'Yes, statistically. Its ratios are within 20% of the whole tree’s, but noise and the world-space rules give it a shape of its own.';
+  return'Not yet: its '+off.join(' and ')+' differ from the whole tree by more than 20%.';
+}
+function cutScene(M,id){
+  const nd=M.nodes[id],st=stats(M,id),set=new Set(st.ids),d=nd.dir0;
+  let ax=cross(d,[0,1,0]);const s=vlen(ax),ang=Math.acos(clamp(d[1],-1,1));ax=s<1e-6?[1,0,0]:mul(ax,1/s);
+  const f=p=>rot(sub(p,nd.p0),ax,ang);
+  const segs=M.segs.filter(q=>set.has(q.id)).map(q=>Object.assign({},q,{a:f(q.a),b:f(q.b),gen:q.gen-nd.gen}));
+  const fol=M.fol.filter(l=>set.has(l.id)).map(l=>Object.assign({},l,{b:f(l.b),t:f(l.t)}));
+  return Object.assign({segs,fol,D:M.D-nd.gen,ids:st.ids,set,st},bounds(segs,fol));
+}
+
+/* ================= SPECIES SCHEMA =================
+   The only way into the core. A species is a small nested spec: modules (form, world, noise, wood, bark, foliage),
+   and bark and foliage are variants picked by `kind`, so a field can only exist where it means something.
+   Every field is declared once below, with a hard range (engine safety, never overridable) and a default.
+   Classes add defaults and NATURAL ranges; leaving a natural range is advice (a warning), not an error.
+   Layers resolve bottom-up: core → class → species → you. Each value remembers which layer set it. */
+const F=(type,hard,def,tier,label,o)=>Object.assign({type,hard,def,tier,label},o||{});
+/* type: int | num | enum | bool.  scale: blend geometrically (lengths, ratios).  tier: primary | detail */
+const MODULES={
+  form:{label:'Form',note:'Relative rules, measured in the parent branch’s own frame, so they repeat at every scale.',fields:{
+    depth:   F('int',[1,12],8,'primary','Generations (max)'),
+    kids:    F('int',[2,8],2,'primary','Children per fork'),
+    phyllo:  F('enum',['planar','golden','decussate','random'],'golden','primary','Azimuth from fork to fork',{labels:{planar:'Planar, one plane',golden:'Golden angle 137.5°',decussate:'Decussate 90°, opposite pairs',random:'Random'}}),
+    angle:   F('num',[0,120],55,'primary','Fork angle θ',{unit:'°',step:1}),
+    deflect: F('num',[0,1],0.15,'primary','Leader leans away (0 straight, 1 symmetric Y)',{step:0.01}),
+    lenSide: F('num',[0.3,1],0.618,'primary','Side length ratio',{step:0.001,scale:1,gold:1}),
+    lenLead: F('num',[0.3,1],0.82,'primary','Leader length ratio',{step:0.001,scale:1}),
+    radSide: F('num',[0.3,0.707],0.618,'primary','Side radius ratio (Leonardo)',{step:0.001,scale:1,gold:1}),
+    trunkLen:F('num',[2,40],16,'detail','First segment length',{unit:'cm',step:0.5,scale:1}),
+    baseR:   F('num',[0.1,8],4,'detail','Base radius',{unit:'cm',step:0.1,scale:1}),
+    curl:    F('num',[-60,60],0,'detail','Extra turn per generation',{unit:'°',step:1}),
+    minR:    F('num',[0.02,1],0.06,'detail','Stop below radius',{unit:'cm',step:0.01,scale:1})}},
+  world:{label:'World',note:'Absolute rules, measured against gravity and light. They break exact self-similarity.',fields:{
+    gravity: F('num',[-0.5,1.5],0.9,'primary','Gravity droop on old wood',{step:0.01}),
+    light:   F('num',[-1,1.5],0.7,'primary','Light lift on young tips',{step:0.01}),
+    prune:   F('num',[0,0.9],0,'primary','Self-pruning: bare trunk below this share of the height',{step:0.01})}},
+  noise:{label:'Natural noise',note:'Each branch has its own seeded stream, so an amount scales the same draws and never reshuffles the tree.',fields:{
+    jitter:  F('num',[0,30],9,'primary','Angle jitter',{unit:'°',step:0.5}),
+    death:   F('num',[0,0.9],0.3,'primary','Bud death toward the tips',{step:0.01}),
+    lenNoise:F('num',[0,0.5],0.15,'detail','Length jitter (log σ)',{step:0.01}),
+    wobble:  F('num',[0,0.5],0.12,'detail','Wobble along each segment',{step:0.01})}},
+  wood:{label:'Wood',note:'How stems join and narrow. Domes suit soft stems; trees keep them off.',fields:{
+    domes:   F('bool',null,false,'primary','Joint domes (soft stems)'),
+    taper:   F('enum',['continuous','stepped'],'continuous','detail','Taper',{labels:{continuous:'Continuous along each axis',stepped:'Stepped at every fork'}})}},
+  bark:{label:'Bark',variant:1,kinds:{
+    plates:{label:'Dark pine plates',fields:{}},
+    smooth:{label:'Grey-brown, smooth',fields:{}},
+    birch:{label:'Birch: white with dark dashes',fields:{}},
+    oak:{label:'Oak: deep vertical ridges',fields:{}},
+    beech:{label:'Beech: smooth silver-grey',fields:{}},
+    cherry:{label:'Cherry: red-brown with bands',fields:{}},
+    plane:{label:'Plane tree: camouflage patches',fields:{}}}},
+  foliage:{label:'Foliage',variant:1,note:'One generation counts as one year. Needles grow only on the youngest shoots.',kinds:{
+    needles:{label:'Pine needles',fields:{}},
+    leaves:{label:'Broad leaves',fields:{}},
+    mixed:{label:'Needles and leaves (chimera)',fields:{}},
+    none:{label:'None, bare wood',fields:{}}}}
+};
+const NEEDLE_F={
+  years:   F('int',[1,5],3,'primary','Years of needles kept'),
+  fascicle:F('int',[1,5],2,'primary','Needles per bundle'),
+  len:     F('num',[0.5,8],3.2,'primary','Needle length',{unit:'cm',step:0.1,scale:1}),
+  density: F('num',[1,20],7,'detail','Bundles per cm of shoot',{step:0.5,scale:1}),
+  spread:  F('num',[10,85],50,'detail','Needle spread on older shoots',{unit:'°',step:1}),
+  buds:    F('bool',null,true,'detail','Buds at shoot tips')};
+const LEAF_F={
+  perTip:  F('int',[0,16],7,'primary','Leaves per tip'),
+  size:    F('num',[0.3,5],2.2,'primary','Leaf length',{unit:'cm',step:0.1,scale:1})};
+MODULES.foliage.kinds.needles.fields=NEEDLE_F;
+MODULES.foliage.kinds.leaves.fields=LEAF_F;
+MODULES.foliage.kinds.mixed.fields=Object.assign({},NEEDLE_F,LEAF_F);
+const CORE_KIND={bark:'smooth',foliage:'none'};
+
+/* Classes. defaults: a sparse layer. natural: ranges that read as this kind of plant. kinds: variants that fit.
+   The alien levers (kids, light, gravity, curl, foliage kind) get a natural range in EVERY natural class,
+   so "outside all of them" is a clean definition of an alien trait. */
+const CLASSES={
+  conifer:{label:'Conifer',natural:true,
+    defaults:{bark:{kind:'plates'},foliage:{kind:'needles'},world:{gravity:0.9,light:0.7}},
+    ranges:{'form.kids':[2,3],'form.angle':[40,90],'form.curl':[-5,5],'world.gravity':[0.2,1.5],'world.light':[0,1.2],'form.depth':[4,10]},
+    kinds:{bark:['plates'],foliage:['needles','none']}},
+  broadleaf:{label:'Broadleaf tree',natural:true,
+    defaults:{bark:{kind:'smooth'},foliage:{kind:'leaves'},world:{gravity:0.35,light:0.55}},
+    ranges:{'form.kids':[2,3],'form.angle':[20,70],'form.curl':[-5,5],'world.gravity':[0,1.2],'world.light':[0,1.2],'form.depth':[5,12]},
+    kinds:{bark:['smooth','plates','birch','oak','beech','cherry','plane'],foliage:['leaves','none']}},
+  shrub:{label:'Shrub',natural:true,
+    defaults:{bark:{kind:'smooth'},foliage:{kind:'leaves',perTip:5,size:1.4},form:{trunkLen:4,kids:3,angle:30,baseR:1.5},world:{gravity:0.3,light:0.6}},
+    ranges:{'form.kids':[2,4],'form.angle':[15,60],'form.curl':[-8,8],'world.gravity':[0,1],'world.light':[0,1.2],'form.trunkLen':[2,10]},
+    kinds:{bark:['smooth','beech','cherry'],foliage:['leaves','none']}},
+  herb:{label:'Herb or flower',natural:true,
+    defaults:{wood:{domes:true},bark:{kind:'smooth'},foliage:{kind:'leaves',perTip:3,size:1.2},form:{depth:6,baseR:0.5,trunkLen:6,minR:0.02},world:{gravity:0.15,light:0.8}},
+    ranges:{'form.kids':[2,8],'form.angle':[10,60],'form.curl':[-10,10],'world.gravity':[0,0.8],'world.light':[0,1.5],'form.baseR':[0.1,1.5],'form.depth':[2,8]},
+    kinds:{bark:['smooth'],foliage:['leaves','none']}},
+  experimental:{label:'Experimental (alien)',defaults:{},ranges:{},kinds:{}},
+  reference:{label:'Reference fixture (not a plant)',defaults:{},ranges:{},kinds:{}}
+};
+const NATURAL=Object.keys(CLASSES).filter(c=>CLASSES[c].natural);
+
+/* ---- field access ---- */
+function fieldsOf(mod,kind){const M=MODULES[mod];return M.variant?(M.kinds[kind]||{fields:{}}).fields:M.fields}
+function eachField(R,cb){for(const m in MODULES){const fs=fieldsOf(m,R[m]&&R[m].kind);for(const k in fs)cb(m,k,fs[k])}}
+const typeOk=(f,v)=>f.type==='bool'?typeof v==='boolean':f.type==='enum'?f.hard.includes(v):typeof v==='number'&&isFinite(v)&&(f.type!=='int'||Number.isInteger(v));
+const inHard=(f,v)=>f.type==='bool'||f.type==='enum'||(v>=f.hard[0]&&v<=f.hard[1]);
+
+/* ---- resolve: layers bottom-up, strict about structure ---- */
+const SPEC_KEYS=new Set(['id','name','class','lineage','view','bred',...Object.keys(MODULES)]);
+function resolve(spec,user){
+  const errors=[],info=[],cls=(user&&user.class)||spec.class;
+  if(!CLASSES[cls])errors.push('Unknown class “'+cls+'”.');
+  const C=CLASSES[cls]||CLASSES.experimental;
+  const layers=[['class',C.defaults],['species',spec],['you',user||{}]];
+  const R={id:spec.id,name:spec.name,class:cls},prov={};
+  for(const m in MODULES){
+    const M=MODULES[m];R[m]={};
+    let kind=M.variant?CORE_KIND[m]:null;if(M.variant){R[m].kind=kind;prov[m+'.kind']='core'}
+    const setDefaults=()=>{const fs=fieldsOf(m,kind);for(const k in fs){R[m][k]=fs[k].def;prov[m+'.'+k]='core'}};
+    setDefaults();
+    for(const [ln,L] of layers){
+      const part=L[m];if(part==null)continue;
+      if(typeof part!=='object'||Array.isArray(part)){errors.push(ln+': '+m+' must be an object.');continue}
+      if(M.variant&&'kind' in part){
+        if(!M.kinds[part.kind]){errors.push(ln+': '+m+'.kind “'+part.kind+'” is not one of '+Object.keys(M.kinds).join(', ')+'.');continue}
+        if(part.kind!==kind){
+          const dropped=Object.keys(R[m]).filter(k=>k!=='kind'&&prov[m+'.'+k]!=='core');
+          if(dropped.length)info.push(ln+' switched '+m+' to '+part.kind+', so '+dropped.map(k=>m+'.'+k).join(', ')+' from below no longer apply.');
+          for(const k of Object.keys(R[m]))if(k!=='kind')delete prov[m+'.'+k];
+          kind=part.kind;R[m]={kind};setDefaults();
+        }
+        R[m].kind=kind;prov[m+'.kind']=ln;
+      }
+      const fs=fieldsOf(m,kind);
+      for(const k in part){
+        if(k==='kind')continue;
+        const f=fs[k],path=m+'.'+k,v=part[k];
+        if(!f){
+          const home=M.variant?Object.keys(M.kinds).filter(q=>M.kinds[q].fields[k]):[];
+          errors.push(ln+': '+path+(home.length?' only exists for '+m+' kind '+home.join(' or ')+', and this one is '+kind+'.':' is not a field.'));continue}
+        if(!typeOk(f,v)){errors.push(ln+': '+path+' = '+JSON.stringify(v)+' is not a valid '+f.type+(f.type==='enum'?' ('+f.hard.join(', ')+')':'')+'.');continue}
+        if(!inHard(f,v)){errors.push(ln+': '+path+' = '+v+' is outside the hard range '+f.hard[0]+'–'+f.hard[1]+'.');continue}
+        R[m][k]=v;prov[path]=ln;
+      }
+    }
+  }
+  for(const [ln,L] of layers)for(const k in L)if(!SPEC_KEYS.has(k))errors.push(ln+': “'+k+'” is not a module. Modules are '+Object.keys(MODULES).join(', ')+'.');
+  const adv=advise(R);
+  return{R,prov,errors,info,warnings:adv.warnings,alien:adv.alien};
+}
+const getP=(R,p)=>{const [m,k]=p.split('.');return R[m]&&R[m][k]};
+const inRange=(v,r)=>v>=r[0]&&v<=r[1];
+/* advice: natural-class ranges → warnings; anything outside every natural class → alien trait */
+function advise(R){
+  const C=CLASSES[R.class]||CLASSES.experimental,warnings=[],alien=[];
+  for(const p in C.ranges){const v=getP(R,p),r=C.ranges[p];if(v!=null&&!inRange(v,r))warnings.push({path:p,msg:p+' = '+v+' is outside the natural '+C.label.toLowerCase()+' range '+r[0]+'–'+r[1]+'.'})}
+  for(const m in C.kinds){const k=R[m].kind;if(!C.kinds[m].includes(k))warnings.push({path:m+'.kind',msg:m+' “'+k+'” is unusual for a '+C.label.toLowerCase()+' (expects '+C.kinds[m].join(' or ')+').'})}
+  const paths=new Set();NATURAL.forEach(c=>Object.keys(CLASSES[c].ranges).forEach(p=>paths.add(p)));
+  for(const p of paths){const v=getP(R,p);if(v==null)continue;
+    if(NATURAL.every(c=>{const r=CLASSES[c].ranges[p];return r&&!inRange(v,r)}))alien.push({path:p,msg:p+' = '+v+' (no natural class goes there)'})}
+  for(const m of ['bark','foliage']){const k=R[m].kind;if(NATURAL.every(c=>!CLASSES[c].kinds[m].includes(k)))alien.push({path:m+'.kind',msg:m+' '+k+' (no natural class has it)'})}
+  const sm=sideMax(R.form.kids);   /* a rule across two fields: applies in every class */
+  if(R.form.radSide>sm+1e-9)warnings.push({path:'form.radSide',msg:'With '+R.form.kids+' children per fork, the side ratio is capped at '+sm.toFixed(3)+' so the leader keeps '+LEAD_MIN*100+'% of the radius.'});
+  return{warnings,alien};
+}
+
+/* ---- the engine adapter: the core's flat parameter set is built ONLY here, from a resolved spec ---- */
+function toEngine(R,seed,colour){
+  const f=R.form,w=R.world,n=R.noise,fo=R.foliage;
+  return{depth:f.depth,kids:f.kids,phyllo:f.phyllo,angle:f.angle,deflect:f.deflect,lenSide:f.lenSide,lenLead:f.lenLead,radSide:f.radSide,
+    trunkLen:f.trunkLen,baseR:f.baseR,curl:f.curl,minR:f.minR,gravity:w.gravity,light:w.light,prune:w.prune,
+    jitter:n.jitter,death:n.death,lenNoise:n.lenNoise,wobble:n.wobble,contTaper:R.wood.taper==='continuous',domes:R.wood.domes,
+    bark:R.bark.kind==='plates'?'pine':R.bark.kind==='smooth'?'grey':R.bark.kind,foliage:fo.kind,
+    needleYears:fo.years,fascicle:fo.fascicle,needleLen:fo.len,needleDens:fo.density,needleAngle:fo.spread,buds:fo.buds,
+    leaves:fo.perTip,leafSize:fo.size,seed:seed|0,colour:colour||'bark'};
+}
+/* grow(spec, seed): the public entry. Refuses a spec with structural errors. */
+function grow(spec,seed,opts){
+  const r=resolve(spec,opts&&opts.user);
+  if(r.errors.length)throw new Error('Species “'+(spec.name||spec.id)+'” is invalid:\n'+r.errors.join('\n'));
+  return Object.assign(build(toEngine(r.R,seed,opts&&opts.colour)),{resolved:r});
+}
+
+/* ---- sparse spec: only what differs from core + class, so a saved species reads as its identity ---- */
+function sparse(R){
+  const base=resolve({class:R.class},null).R,out={class:R.class};
+  for(const m in MODULES){
+    const part={};
+    if(MODULES[m].variant&&R[m].kind!==base[m].kind)part.kind=R[m].kind;
+    const ref=part.kind?resolve({class:R.class,[m]:{kind:R[m].kind}},null).R[m]:base[m];
+    for(const k in fieldsOf(m,R[m].kind))if(R[m][k]!==ref[k])part[k]=R[m][k];
+    if(Object.keys(part).length)out[m]=part;
+  }
+  return out;
+}
+
+/* ---- crossbreeding: operators on RESOLVED parents, so the child is valid by construction ---- */
+function strHash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+const rngFor=(seed,path)=>mulberry(hk(seed|0,strHash(path)));
+const roundTo=(f,v)=>{if(f.type==='int')return Math.round(v);const s=f.step||0.001,d=String(s).split('.')[1];return +v.toFixed(d?d.length:0)};
+const clampF=(f,v)=>roundTo(f,clamp(v,f.hard[0],f.hard[1]));
+function childClass(parents,child){
+  const c=parents[0].class;
+  if(parents.every(p=>p.class===c)&&CLASSES[c]&&CLASSES[c].natural&&!advise(Object.assign({},child,{class:c})).warnings.length)return c;
+  return 'experimental';
+}
+function finish(child,parents,lineage){
+  child.class=childClass(parents,child);
+  const r=resolve(Object.assign(sparse(child),{id:lineage.id,name:lineage.name,lineage:lineage.info}),null);
+  return Object.assign(sparse(r.R),{id:lineage.id,name:lineage.name,lineage:lineage.info});
+}
+/* graft: each whole module comes from parent A or B */
+function graft(A,B,pick,meta){
+  const child={};for(const m in MODULES)child[m]=JSON.parse(JSON.stringify((pick[m]==='B'?B:A)[m]));
+  return finish(child,[A,B],{id:meta.id,name:meta.name,info:{op:'graft',parents:[A.id,B.id],pick}});
+}
+/* blend: numbers mix (geometric for scale fields), kinds and enums follow a seeded coin weighted by t */
+function blend(A,B,t,seed,meta){
+  const child={};
+  for(const m in MODULES){
+    const M=MODULES[m];
+    const coin=p=>rngFor(seed,m+'.'+p)()<t;
+    const kindFromB=M.variant&&A[m].kind!==B[m].kind&&coin('kind');
+    const kind=M.variant?(kindFromB?B[m].kind:A[m].kind):null;
+    child[m]=M.variant?{kind}:{};
+    const fs=fieldsOf(m,kind);
+    for(const k in fs){
+      const f=fs[k],a=A[m][k],b=B[m][k];
+      if(a==null||b==null){child[m][k]=a!=null?a:b!=null?b:f.def;continue}
+      if(f.type==='enum'||f.type==='bool')child[m][k]=coin(k)?b:a;
+      else child[m][k]=clampF(f,f.scale&&a>0&&b>0?Math.exp(Math.log(a)*(1-t)+Math.log(b)*t):a*(1-t)+b*t);
+    }
+  }
+  return finish(child,[A,B],{id:meta.id,name:meta.name,info:{op:'blend',parents:[A.id,B.id],t,seed}});
+}
+/* mutate: seeded nudges within the hard ranges; amount 0–1. Kinds and enums flip rarely. */
+function mutate(A,amount,seed,meta){
+  const child=JSON.parse(JSON.stringify(A));
+  for(const m in MODULES){
+    const M=MODULES[m],r=rngFor(seed,m);
+    if(M.variant&&r()<amount*0.15){const ks=Object.keys(M.kinds);const k=ks[Math.floor(r()*ks.length)];
+      if(k!==child[m].kind){const old=child[m];child[m]={kind:k};const fs=fieldsOf(m,k);for(const q in fs)child[m][q]=old[q]!=null?old[q]:fs[q].def}}
+    const fs=fieldsOf(m,child[m].kind);
+    for(const k in fs){const f=fs[k],v=child[m][k],rr=rngFor(seed,m+'.'+k);
+      if(f.type==='bool'){if(rr()<amount*0.15)child[m][k]=!v}
+      else if(f.type==='enum'){if(rr()<amount*0.15)child[m][k]=f.hard[Math.floor(rr()*f.hard.length)]}
+      else{const g=gs(rr);child[m][k]=clampF(f,f.scale&&v>0?v*Math.exp(g*amount*0.35):v+g*amount*0.25*(f.hard[1]-f.hard[0]))}}
+  }
+  return finish(child,[A],{id:meta.id,name:meta.name,info:{op:'mutate',parents:[A.id],amount,seed}});
+}
+
+/* ---- the species library. Sparse: each lists only what makes it itself. view is a camera hint, not part of the plant. ---- */
+const SPECIES=[
+  {id:'pine',name:'Bonsai pine, needles',class:'conifer',form:{},view:{camera:'orbit'}},
+  {id:'white',name:'Five-needle white pine, whorled',class:'conifer',
+    form:{depth:6,kids:3,angle:65,deflect:0,lenSide:0.6,lenLead:0.8,radSide:0.55,minR:0.05},world:{gravity:1,light:0.6},noise:{jitter:8,death:0.25,wobble:0.1},
+    foliage:{fascicle:5,years:4,len:2.6,density:5,spread:42}},
+  {id:'maple',name:'Ancient broadleaf bonsai (maple)',class:'broadleaf',
+    form:{depth:9,trunkLen:14,baseR:3.5,minR:0.05,phyllo:'decussate',angle:38,deflect:0.45,lenSide:0.7,lenLead:0.78,radSide:0.66},noise:{jitter:10,lenNoise:0.18,death:0.25,wobble:0.1}},
+  {id:'noisy',name:'Broadleaf, wild',class:'broadleaf',
+    form:{depth:11,trunkLen:22,baseR:3.2,minR:0.02,angle:30,deflect:1,lenSide:0.78,lenLead:0.78,radSide:0.707},world:{gravity:0.3,light:0.35},noise:{jitter:8,lenNoise:0.14,wobble:0.1},
+    foliage:{perTip:4,size:0.7},view:{colour:'gen'}},
+  {id:'wildpine',name:'Pine in the wild',class:'conifer',
+    form:{depth:10,kids:3,trunkLen:16,baseR:3,minR:0.03,angle:50,deflect:0,lenLead:0.86,lenSide:0.65,radSide:0.5},world:{gravity:0.25,light:1.0,prune:0.55},
+    noise:{jitter:11,death:0.22,wobble:0.12},foliage:{years:3,len:3.4,density:5,spread:58}},
+  {id:'wildmaple',name:'Maple, wild',class:'broadleaf',
+    form:{depth:9,trunkLen:20,baseR:3.2,minR:0.04,phyllo:'decussate',angle:40,deflect:0.4,lenSide:0.72,lenLead:0.8,radSide:0.64},world:{gravity:0.25,light:0.6,prune:0.2},
+    noise:{jitter:9,death:0.2,wobble:0.08},foliage:{perTip:6,size:2.2}},
+  {id:'birch',name:'Birch, wild',class:'broadleaf',
+    form:{depth:10,trunkLen:18,baseR:2.2,minR:0.02,angle:32,deflect:0.25,lenLead:0.86,lenSide:0.7,radSide:0.6},world:{gravity:0.5,light:0.2,prune:0.3},
+    noise:{jitter:9,death:0.25,wobble:0.1},bark:{kind:'birch'},foliage:{perTip:5,size:1.1}},
+  {id:'herb',name:'Branching herb',class:'herb',form:{angle:35,lenLead:0.8,lenSide:0.7},noise:{wobble:0.15}},
+  {id:'chimera',name:'Alien: needle-leaf umbel chimera',class:'experimental',
+    form:{depth:5,kids:5,angle:35,deflect:0,lenSide:0.7,lenLead:0.75,radSide:0.45},world:{gravity:0.2,light:0.9},bark:{kind:'plates'},
+    foliage:{kind:'mixed',years:2,fascicle:2,len:2,density:2.5,perTip:3,size:1.5}},
+  {id:'seeker',name:'Alien: ground-seeker',class:'experimental',
+    form:{depth:9,angle:45,lenLead:0.85,lenSide:0.7,curl:20},world:{gravity:1.2,light:-0.8},noise:{wobble:0.2},foliage:{kind:'leaves',perTip:5,size:1.4}},
+  {id:'fractal',name:'fractal01: exact fractal',class:'reference',
+    form:{depth:11,trunkLen:22,baseR:3.2,minR:0.02,phyllo:'planar',angle:30,deflect:1,lenSide:0.78,lenLead:0.78,radSide:0.707},world:{gravity:0,light:0},
+    noise:{jitter:0,lenNoise:0,death:0,wobble:0},foliage:{kind:'leaves',perTip:4,size:0.7},view:{colour:'gen',camera:'front'}}
+];
+//#PURE-END
+</script>
+
+<script>
+/* ---------- WebGL renderer: instanced bark tubes and instanced foliage ribbons ---------- */
+const BARK_VS=`#version 300 es
+layout(location=0) in vec2 aR;
+layout(location=1) in vec3 iA;layout(location=2) in vec3 iB;layout(location=3) in vec2 iR;layout(location=4) in vec3 iC;layout(location=5) in vec2 iS;layout(location=6) in float iX;layout(location=7) in float iH;
+uniform mat4 uVP;uniform vec3 uL;uniform float uFlat,uGy,uExt;
+out vec3 vN,vC;out vec2 vUV;out float vX,vH;flat out float vCells;
+void main(){
+  vec3 d=iB-iA;float len=length(d);vec3 T=len>1e-6?d/len:vec3(0.0,1.0,0.0);
+  vec3 up=abs(T.y)<0.99?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0);
+  vec3 N=normalize(cross(T,up)),B=cross(T,N);
+  float a=aR.x*6.2831853;vec3 n=N*cos(a)+B*sin(a);
+  float r=mix(iR.x,iR.y,aR.y);
+  vec3 p=mix(iA-T*iR.x*uExt,iB+T*iR.y*uExt,aR.y)+n*r;     /* without domes, ends overlap so bends show no gaps */
+  if(uFlat>0.5){p-=uL*((p.y-uGy)/uL.y);p.y=uGy+0.01;}
+  vN=n;vC=iC;vX=iX;vH=iH;
+  vCells=max(3.0,floor(6.2831853*iR.x/1.1+0.5));             /* whole bark plates round the stem, so the seam tiles */
+  vUV=vec2(aR.x,mix(iS.x,iS.y,aR.y));
+  gl_Position=uVP*vec4(p,1.0);
+}`;
+const BARK_FS=`#version 300 es
+precision highp float;
+in vec3 vN,vC;in vec2 vUV;in float vX,vH;flat in float vCells;
+uniform vec3 uL,uSky,uGnd,uHl;uniform vec4 uShadow;uniform float uFlat,uTexOn,uReview,uKind;
+out vec4 o;
+vec2 h2(vec2 p){p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)));return fract(sin(p)*43758.5453);}
+float edge(vec2 p,float per){vec2 i=floor(p),f=fract(p);float d1=9.0,d2=9.0;
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y)),c=i+g;c.x=mod(c.x,per);vec2 q=g+0.15+0.7*h2(c)-f;float d=dot(q,q);if(d<d1){d2=d1;d1=d;}else if(d<d2){d2=d;}}
+  return sqrt(d2)-sqrt(d1);}
+float cellId(vec2 p,float per){vec2 i=floor(p),f=fract(p);float d1=9.0,id=0.0;
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y)),c=i+g;c.x=mod(c.x,per);vec2 q=g+0.15+0.7*h2(c)-f;float d=dot(q,q);if(d<d1){d1=d;id=h2(c+17.0).x;}}
+  return id;}
+float vnp(vec2 p,float per){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);float x0=mod(i.x,per),x1=mod(i.x+1.0,per);
+  return mix(mix(h2(vec2(x0,i.y)).x,h2(vec2(x1,i.y)).x,f.x),mix(h2(vec2(x0,i.y+1.0)).x,h2(vec2(x1,i.y+1.0)).x,f.x),f.y);}
+/* a short horizontal mark centred in each grid cell, present in about (1-keep) of the cells */
+float dash(vec2 p,float keep,float w,float h){vec2 i=floor(p),f=fract(p);vec2 r=h2(i);
+  return step(keep,r.x)*(1.0-smoothstep(h,h*1.8,abs(f.y-0.5-(r.y-0.5)*0.5)))*(1.0-smoothstep(w,w+0.12,abs(f.x-0.5)));}
+void main(){
+  if(uFlat>0.5){o=uShadow;return;}
+  vec3 n=normalize(vN);
+  int kind=int(uKind+0.5);float U=vUV.x*vCells,S=vUV.y;
+  float e=edge(vec2(vUV.x*vCells,vUV.y/2.6),vCells);       /* Voronoi plates, taller than wide, with dark furrows between */
+  float fur=1.0-smoothstep(0.02,0.22,e);
+  float gr=h2(floor(vec2(vUV.x*vCells*5.0,vUV.y*4.0))).x;
+  float tx=vX*uTexOn;
+  vec3 base=uReview>0.5?vec3(0.86,0.80,0.72):vC;   /* review: pale clay, so form and steps read clearly */
+  vec3 c=base*mix(1.0,mix(1.15,0.32,fur)*(0.9+0.2*gr),tx);
+  c+=tx*(1.0-fur)*vec3(0.035,0.012,0.0);
+  if(kind==2){          /* birch: chalk white, dark horizontal lenticel dashes, black fissured base */
+    float low=1.0-smoothstep(5.0,20.0,S),fis=(1.0-smoothstep(0.02,0.15,edge(vec2(U,S/2.0),vCells)))*low;
+    float ds=dash(vec2(U*1.2,S*1.3),0.4,0.36,0.045);
+    c=base*(1.0-0.72*ds*tx)*(1.0-0.85*fis*tx);c=mix(c,c*vec3(0.5,0.48,0.46),low*0.55*tx);
+  }else if(kind==3){    /* oak: long deep vertical ridges */
+    float ro=1.0-smoothstep(0.02,0.3,edge(vec2(U*1.6,S/7.0),vCells*1.6));
+    c=base*mix(1.0,mix(1.12,0.25,ro)*(0.88+0.24*gr),tx);
+  }else if(kind==4){    /* beech: smooth silver-grey, faint large mottling */
+    c=base*mix(1.0,0.9+0.2*vnp(vec2(U,S/3.0),vCells),tx);
+  }else if(kind==5){    /* cherry: red-brown with pale horizontal lenticel bands */
+    float b=dash(vec2(U*1.0,S*0.9),0.3,0.38,0.04);
+    c=mix(base*mix(1.0,0.92+0.12*gr,tx),vec3(0.66,0.52,0.42),b*tx*0.85);
+  }else if(kind==6){    /* plane tree: patches of cream, olive and grey with soft edges */
+    vec2 q=vec2(U,S/1.8);float id=cellId(q,vCells),pe=edge(q,vCells);
+    vec3 pal=id<0.33?vec3(0.86,0.83,0.67):id<0.66?vec3(0.56,0.56,0.39):vec3(0.64,0.64,0.6);
+    c=mix(base,pal,tx*0.9)*(1.0-0.18*(1.0-smoothstep(0.0,0.12,pe))*tx);
+  }
+  float df=max(dot(n,uL),0.0);
+  c*=uReview>0.5?mix(uGnd,uSky,n.y*0.5+0.5)*0.45+df*1.05:mix(uGnd,uSky,n.y*0.5+0.5)*0.7+df*vec3(1.0,0.95,0.86)*0.95;
+  if(kind==5)c+=tx*0.12*pow(df,8.0);   /* cherry sheen */
+  if(vH>0.5)c=mix(c,uHl*(0.45+0.7*df),0.8);
+  o=vec4(c,1.0);
+}`;
+const DOME_VS=`#version 300 es
+layout(location=0) in vec4 aS;
+layout(location=1) in vec3 iP;layout(location=2) in vec3 iT;layout(location=3) in float iR;layout(location=4) in vec3 iC;layout(location=5) in float iS;layout(location=6) in float iX;layout(location=7) in float iH;
+uniform mat4 uVP;uniform vec3 uL;uniform float uFlat,uGy;
+out vec3 vN,vC;out vec2 vUV;out float vX,vH;flat out float vCells;
+void main(){
+  vec3 T=normalize(iT+1e-6),up=abs(T.y)<0.99?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0);
+  vec3 N=normalize(cross(T,up)),B=cross(T,N),n=N*aS.x+B*aS.y+T*aS.z;   /* same frame as the tube, so bark plates carry on */
+  vec3 p=iP+n*iR*0.992;                                                 /* just inside the tube wall: no z-fighting */
+  if(uFlat>0.5){p-=uL*((p.y-uGy)/uL.y);p.y=uGy+0.01;}
+  vN=n;vC=iC;vX=iX;vH=iH;vCells=max(3.0,floor(6.2831853*iR/1.1+0.5));
+  vUV=vec2(aS.w,iS+aS.z*iR);
+  gl_Position=uVP*vec4(p,1.0);
+}`;
+const FOL_VS=`#version 300 es
+layout(location=0) in vec2 aQ;
+layout(location=1) in vec3 iP;layout(location=2) in vec3 iT;layout(location=3) in float iW;layout(location=4) in vec3 iC;layout(location=5) in float iK;layout(location=6) in float iH;
+uniform mat4 uVP;uniform vec2 uHalf;uniform float uPx,uMin,uFlat,uGy;uniform vec3 uL;
+out vec3 vC;out float vT,vS,vK,vH,vLit;
+void main(){
+  vec3 b=iP,t=iT,dir=normalize(t-b+1e-6);
+  if(uFlat>0.5){b-=uL*((b.y-uGy)/uL.y);t-=uL*((t.y-uGy)/uL.y);b.y=uGy+0.02;t.y=uGy+0.02;}
+  vec4 cb=uVP*vec4(b,1.0),ct=uVP*vec4(t,1.0),c=mix(cb,ct,aQ.x);
+  vec2 d=(ct.xy/ct.w-cb.xy/cb.w)*uHalf;float dl=length(d);
+  vec2 pp=dl>1e-4?vec2(-d.y,d.x)/dl:vec2(1.0,0.0);
+  float x=aQ.x,prof=iK<0.5?(1.0-0.75*x):iK<1.5?(pow(sin(3.14159*x),0.7)*0.95+0.05):(1.0-0.5*x*x);
+  float hw=max(iW*uPx/c.w*0.5,uMin)*prof;                    /* never thinner than about one pixel */
+  c.xy+=pp*aQ.y*hw/uHalf*c.w;
+  vC=iC;vT=x;vS=aQ.y;vK=iK;vH=iH;
+  float ld=dot(dir,uL);vLit=sqrt(max(0.0,1.0-ld*ld))*(0.78+0.22*(dir.y*0.5+0.5));
+  gl_Position=c;
+}`;
+const FOL_FS=`#version 300 es
+precision highp float;
+in vec3 vC;in float vT,vS,vK,vH,vLit;
+uniform vec4 uShadow;uniform float uFlat,uReview;uniform vec3 uHl;
+out vec4 o;
+void main(){
+  if(uFlat>0.5){o=uShadow;return;}
+  vec3 c=uReview>0.5?(vK>1.5?vec3(0.95,0.75,0.25):vec3(0.30,0.72,0.22)):vC;
+  if(vK<0.5){c*=mix(0.8,1.12,vT);c=mix(c,c*vec3(1.15,1.1,0.8)+0.03,smoothstep(0.88,1.0,vT));}   /* pale base, lighter dry tip */
+  else if(vK<1.5&&abs(vS)<0.1)c*=1.15;
+  c*=(0.45+0.75*vLit)*(1.0-0.2*abs(vS));
+  if(vH>0.5)c=mix(c,uHl,0.75);
+  o=vec4(c,1.0);
+}`;
+const G_VS=`#version 300 es
+layout(location=0) in vec2 aG;uniform mat4 uVP;uniform vec4 uDisc;
+void main(){gl_Position=uVP*vec4(uDisc.x+aG.x*uDisc.z,uDisc.w,uDisc.y+aG.y*uDisc.z,1.0);}`;
+const G_FS=`#version 300 es
+precision mediump float;uniform vec3 uCol;out vec4 o;void main(){o=vec4(uCol,1.0);}`;
+
+function persp(fy,asp,n,f){const t=1/Math.tan(fy/2),nf=1/(n-f);return[t/asp,0,0,0,0,t,0,0,0,0,(f+n)*nf,-1,0,0,2*f*n*nf,0]}
+function ortho(hw,hh,n,f){return[1/hw,0,0,0,0,1/hh,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f-n),1]}
+function lookAt(e,c,u){const z=norm(sub(e,c)),x=norm(cross(u,z)),y=cross(z,x);return[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1]}
+function mm(a,b){const o=new Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}return o}
+const LIGHT=norm([-0.5,0.75,0.55]);
+
+function makeRenderer(canvas){
+  const gl=canvas.getContext('webgl2',{antialias:true,stencil:true,alpha:false});
+  if(!gl)return null;
+  const sh=(t,src)=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s};
+  const prog=(vs,fs)=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
+    if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const U={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);
+    for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);U[a.name]=gl.getUniformLocation(p,a.name)}return{p,U}};
+  const PB=prog(BARK_VS,BARK_FS),PD=prog(DOME_VS,BARK_FS),PF=prog(FOL_VS,FOL_FS),PG=prog(G_VS,G_FS);
+  const vbuf=(data,target=gl.ARRAY_BUFFER)=>{const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,data,gl.STATIC_DRAW);return b};
+  const inst=(loc,size,stride,off)=>{gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,stride,off);gl.vertexAttribDivisor(loc,1)};
+  /* bark: one 10-sided open cylinder, instanced per segment */
+  let S=10,nDI=0;const ringB=gl.createBuffer(),ringE=gl.createBuffer(),sphB=gl.createBuffer(),sphE=gl.createBuffer();
+  const vaoD=gl.createVertexArray(),vaoB=gl.createVertexArray();gl.bindVertexArray(vaoB);
+  function setSides(n){   /* rebuild the one cylinder that every bark instance shares */
+    S=n;const ring=[],idx=[];for(let v=0;v<2;v++)for(let k=0;k<=S;k++)ring.push(k/S,v);
+    for(let k=0;k<S;k++){const a=k,b=k+1,c=S+1+k,d=S+2+k;idx.push(a,c,b,b,c,d)}
+    gl.bindVertexArray(vaoB);gl.bindBuffer(gl.ARRAY_BUFFER,ringB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(ring),gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ringE);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
+    /* joint dome: a low sphere with the same number of sides, seam column duplicated so bark UVs don't smear */
+    const ST=Math.max(4,Math.round(S*0.6)),sv=[],si=[];
+    for(let i=0;i<=ST;i++){const th=Math.PI*i/ST;for(let k=0;k<=S;k++){const ph=2*Math.PI*k/S;sv.push(Math.cos(ph)*Math.sin(th),Math.sin(ph)*Math.sin(th),Math.cos(th),k/S)}}
+    for(let i=0;i<ST;i++)for(let k=0;k<S;k++){const a=i*(S+1)+k,b=a+1,c=a+S+1,d=c+1;si.push(a,c,b,b,c,d)}
+    gl.bindVertexArray(vaoD);gl.bindBuffer(gl.ARRAY_BUFFER,sphB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(sv),gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,sphE);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(si),gl.STATIC_DRAW);nDI=si.length;
+    gl.bindVertexArray(null);
+  }
+  setSides(10);gl.bindVertexArray(vaoB);
+  const ibB=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,ibB);const sb=14*4;
+  inst(1,3,sb,0);inst(2,3,sb,12);inst(3,2,sb,24);inst(4,3,sb,32);inst(5,2,sb,44);inst(6,1,sb,52);
+  const hbB=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,hbB);inst(7,1,4,0);
+  gl.bindVertexArray(vaoD);const ibD=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,ibD);const sd=12*4;
+  inst(1,3,sd,0);inst(2,3,sd,12);inst(3,1,sd,24);inst(4,3,sd,28);inst(5,1,sd,40);inst(6,1,sd,44);
+  gl.bindBuffer(gl.ARRAY_BUFFER,hbB);inst(7,1,4,0);   /* one dome per segment end, so the highlight buffer is shared */
+  /* foliage: a 10-vertex strip, expanded in screen space so needles stay crisp at any zoom */
+  const rib=[];for(let i=0;i<=4;i++)rib.push(i/4,-1,i/4,1);
+  const vaoF=gl.createVertexArray();gl.bindVertexArray(vaoF);
+  vbuf(new Float32Array(rib));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  const ibF=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,ibF);const sf=11*4;
+  inst(1,3,sf,0);inst(2,3,sf,12);inst(3,1,sf,24);inst(4,3,sf,28);inst(5,1,sf,40);
+  const hbF=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,hbF);inst(6,1,4,0);
+  const disc=[0,0];for(let i=0;i<=48;i++){const a=i/48*6.2832;disc.push(Math.cos(a),Math.sin(a))}
+  const vaoG=gl.createVertexArray();gl.bindVertexArray(vaoG);vbuf(new Float32Array(disc));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  gl.bindVertexArray(null);
+  let scene=null,nB=0,nF=0;
+  function setHl(set){
+    if(!scene)return;const hb=new Float32Array(nB),hf=new Float32Array(nF);
+    if(set){scene.segs.forEach((s,i)=>{if(set.has(s.id))hb[i]=1});scene.fol.forEach((f,i)=>{if(set.has(f.id))hf[i]=1});}
+    gl.bindBuffer(gl.ARRAY_BUFFER,hbB);gl.bufferData(gl.ARRAY_BUFFER,hb,gl.DYNAMIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,hbF);gl.bufferData(gl.ARRAY_BUFFER,hf,gl.DYNAMIC_DRAW);
+  }
+  function upload(sc,colourOf,texOf){
+    scene=sc;nB=sc?sc.segs.length:0;nF=sc?sc.fol.length:0;if(!sc)return;
+    const B=new Float32Array(nB*14);sc.segs.forEach((s,i)=>{const c=colourOf(s,sc.D),o=i*14;B.set(s.a,o);B.set(s.b,o+3);B[o+6]=s.ra;B[o+7]=s.rb;B.set(c,o+8);B[o+11]=s.sa;B[o+12]=s.sb;B[o+13]=texOf(s)});
+    const Dm=new Float32Array(nB*12);sc.segs.forEach((s,i)=>{const o=i*12;Dm.set(s.b,o);Dm.set(norm(sub(s.b,s.a)),o+3);Dm[o+6]=s.rb;Dm.set(B.subarray(i*14+8,i*14+11),o+7);Dm[o+10]=s.sb;Dm[o+11]=B[i*14+13]});
+    gl.bindBuffer(gl.ARRAY_BUFFER,ibD);gl.bufferData(gl.ARRAY_BUFFER,Dm,gl.STATIC_DRAW);
+    const F=new Float32Array(nF*11);sc.fol.forEach((f,i)=>{const o=i*11;F.set(f.b,o);F.set(f.t,o+3);F[o+6]=f.w;F.set(f.c,o+7);F[o+10]=f.k});
+    gl.bindBuffer(gl.ARRAY_BUFFER,ibB);gl.bufferData(gl.ARRAY_BUFFER,B,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,ibF);gl.bufferData(gl.ARRAY_BUFFER,F,gl.STATIC_DRAW);
+    setHl(null);
+  }
+  function draw(cam,th,opt){
+    const dpr=Math.min(2,devicePixelRatio||1),W=Math.max(1,Math.round(canvas.clientWidth*dpr)),H=Math.max(1,Math.round(canvas.clientHeight*dpr));
+    if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
+    gl.viewport(0,0,W,H);gl.clearColor(th.bg[0],th.bg[1],th.bg[2],1);gl.clearStencil(0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
+    if(!scene||!nB)return;
+    const C=scene.center,R=scene.R,asp=W/H,fit=Math.max(1,1/asp);let Pm,dist;
+    if(opt.persp<0.03){dist=R*3;const hh=R*fit/cam.zoom;Pm=ortho(hh*asp,hh,0.1,R*6+1)}
+    else{const fov=(8+42*opt.persp)*D2R;dist=R*fit/Math.sin(fov/2);Pm=persp(2*Math.atan(Math.tan(fov/2)/cam.zoom),asp,Math.max(0.05,dist-R*2.5),dist+R*2.5)}
+    const e=[C[0]+dist*Math.sin(cam.yaw)*Math.cos(cam.pitch),C[1]+dist*Math.sin(cam.pitch),C[2]+dist*Math.cos(cam.yaw)*Math.cos(cam.pitch)];
+    const VP=new Float32Array(mm(Pm,lookAt(e,C,[0,1,0]))),gy=scene.gy;
+    gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
+    gl.useProgram(PG.p);gl.uniformMatrix4fv(PG.U.uVP,false,VP);gl.uniform4f(PG.U.uDisc,0,0,R*0.55,gy);gl.uniform3fv(PG.U.uCol,th.ground);
+    gl.bindVertexArray(vaoG);gl.drawArrays(gl.TRIANGLE_FAN,0,50);
+    const common=(Pp,flat)=>{gl.useProgram(Pp.p);gl.uniformMatrix4fv(Pp.U.uVP,false,VP);gl.uniform3fv(Pp.U.uL,LIGHT);gl.uniform1f(Pp.U.uFlat,flat);gl.uniform1f(Pp.U.uGy,gy);
+      gl.uniform4fv(Pp.U.uShadow,th.shadow);gl.uniform3fv(Pp.U.uHl,th.hl);gl.uniform1f(Pp.U.uReview,opt.review?1:0);};
+    const bark=flat=>{common(PB,flat);gl.uniform3fv(PB.U.uSky,th.sky);gl.uniform3fv(PB.U.uGnd,th.gnd);gl.uniform1f(PB.U.uTexOn,opt.barkMap?1:0);gl.uniform1f(PB.U.uKind,opt.barkKind||0);gl.uniform1f(PB.U.uExt,opt.domes?0:0.45);
+      gl.bindVertexArray(vaoB);gl.drawElementsInstanced(gl.TRIANGLES,S*6,gl.UNSIGNED_SHORT,0,nB);
+      if(opt.domes){common(PD,flat);gl.uniform3fv(PD.U.uSky,th.sky);gl.uniform3fv(PD.U.uGnd,th.gnd);gl.uniform1f(PD.U.uTexOn,opt.barkMap?1:0);gl.uniform1f(PD.U.uKind,opt.barkKind||0);
+        gl.bindVertexArray(vaoD);gl.drawElementsInstanced(gl.TRIANGLES,nDI,gl.UNSIGNED_SHORT,0,nB);}};
+    const fol=flat=>{if(!nF||!opt.foliage)return;common(PF,flat);gl.uniform2f(PF.U.uHalf,W/2,H/2);gl.uniform1f(PF.U.uPx,Pm[5]*H/2);gl.uniform1f(PF.U.uMin,0.5*dpr);gl.bindVertexArray(vaoF);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,10,nF)};
+    if(opt.shadow){   /* sun shadow squashed onto the ground; the stencil keeps overlaps from stacking darker */
+      gl.enable(gl.STENCIL_TEST);gl.stencilFunc(gl.EQUAL,0,0xff);gl.stencilOp(gl.KEEP,gl.KEEP,gl.INCR);
+      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);bark(1);fol(1);gl.disable(gl.BLEND);gl.disable(gl.STENCIL_TEST);
+    }
+    gl.enable(gl.DEPTH_TEST);gl.depthMask(true);bark(0);fol(0);
+    gl.bindVertexArray(null);
+  }
+  return{upload,setHl,draw,setSides,get has(){return!!scene}};
+}
+</script>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function guardSlider(el){                     /* touch: a slider moves only on a sideways drag, so the page can scroll */
+  let g=null;
+  el.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;g={v0:el.value,x:e.clientX,y:e.clientY,ok:false}},true);
+  el.addEventListener('pointermove',e=>{if(!g||g.ok)return;const dx=Math.abs(e.clientX-g.x),dy=Math.abs(e.clientY-g.y);if(dx>10&&dx>dy*1.5)g.ok=true},true);
+  const revert=()=>{if(g&&!g.ok&&el.value!==g.v0){el.value=g.v0;el.dispatchEvent(new Event('input'))}};
+  el.addEventListener('input',e=>{if(g&&!g.ok&&el.value!==g.v0){e.stopImmediatePropagation();el.value=g.v0}},true);
+  el.addEventListener('pointerup',()=>{revert();g=null},true);el.addEventListener('pointercancel',()=>{revert();g=null},true);
+}
+/* ---------- species library: built-ins, plus species bred here (kept in this browser) ---------- */
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const LIB=SPECIES.map(s=>JSON.parse(JSON.stringify(s))),BRED_KEY='fgl-bred-v1';
+try{JSON.parse(localStorage.getItem(BRED_KEY)||'[]').forEach(s=>{if(s&&s.id&&!LIB.some(x=>x.id===s.id)&&!resolve(s).errors.length)LIB.push(Object.assign(s,{bred:true}))})}catch(e){}
+const saveBred=()=>{try{localStorage.setItem(BRED_KEY,JSON.stringify(LIB.filter(s=>s.bred)))}catch(e){}};
+const byId=id=>LIB.find(s=>s.id===id);
+/* P is VIEW state only. The plant lives in the species spec plus U, your edits layer; E is the engine set built from them. */
+const P={species:'pine',seed:7,cut:2,cutOn:false,colour:'bark',persp:0.3,sides:10};
+let U={},RS=null,E=null;
+const TOGGLES=[['showFol','Leaves and needles',true],['barkMap','Bark map',true],['review','Review colours',false],['shadow','Ground shadow',true],['auto','Rotate animation',false]];
+TOGGLES.forEach(([id,,d])=>{P[id]=d});
+const LAYER_TXT={core:'core',class:'class',species:'species',you:'you'};
+
+const ctl=$('controls');
+ctl.innerHTML='<div class="topset">'+
+  '<div class="sel"><label for="species">Species</label><select id="species"></select></div>'+
+  '<div class="btns"><button id="resetP">Reset your edits</button><button id="noiseOff">Noise off</button></div>'+
+  '<div class="toggles" role="group" aria-label="Display toggles">'+
+  TOGGLES.map(([id,label,d])=>'<label class="tog"><input type="checkbox" id="'+id+'"'+(d?' checked':'')+'><span>'+label+'</span></label>').join('')+'</div>'+
+  '<div class="row"><label class="lab" for="sides">Ring sides on bark tubes</label><output id="o_sides"></output><input type="range" id="sides" min="6" max="10" step="1" value="10"></div></div>'+
+  '<p class="treehead"><b>All parameters</b></p>'+
+  '<details class="node"><summary><span>Class and checks</span><span class="cnt" id="stsum"></span></summary>'+
+    '<div class="sel"><label for="cls">Class</label><select id="cls"></select></div>'+
+    '<label class="seedl" for="seed">Seed <input type="number" id="seed" min="1" max="999" step="1" value="7"></label>'+
+    '<div id="status" class="status" role="status" aria-live="polite"></div></details>'+
+  '<details class="node"><summary><span>View</span><span class="cnt">2</span></summary>'+
+    '<div class="sel"><label for="colour">Colour by</label><select id="colour"><option value="bark">Natural</option><option value="gen">Generation (like fractal01)</option><option value="order">Strahler order</option></select></div>'+
+    '<div class="row"><label class="lab" for="persp">Perspective</label><output id="o_persp"></output><input type="range" id="persp" min="0" max="1" step="0.01" value="0.3"></div></details>'+
+  '<div class="treehead"><span>Tags show where each value comes from: <i class="prov p-you">you</i> <i class="prov p-species">species</i> <i class="prov p-class">class</i> <i class="prov p-core">core</i>. Click <i class="prov p-you">you</i> to undo one edit. The darker band on a slider is the class’s natural range; the full slider is the hard range.</span></div>'+
+  '<div id="mods"></div>';
+ctl.querySelectorAll('input[type=range]').forEach(guardSlider);
+
+function fillSpecies(){
+  const groups={};LIB.forEach(s=>{const g=s.bred?'Bred here':(CLASSES[s.class]||{label:s.class}).label;(groups[g]=groups[g]||[]).push(s)});
+  $('species').innerHTML=Object.entries(groups).map(([g,a])=>'<optgroup label="'+esc(g)+'">'+a.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===P.species?' selected':'')+'>'+esc(s.name)+'</option>').join('')+'</optgroup>').join('');
+}
+function fillClass(){
+  const sc=byId(P.species).class;
+  $('cls').innerHTML=Object.entries(CLASSES).map(([k,c])=>'<option value="'+k+'"'+(k===RS.R.class?' selected':'')+'>'+esc(c.label)+(k===sc?' (species)':'')+'</option>').join('');
+}
+
+/* ---------- the generated panel: rows exist only for fields of the active variants ---------- */
+const decs=f=>{const d=String(f.step||1).split('.')[1];return d?d.length:0};
+const fmt=(f,v)=>f.type==='bool'?(v?'on':'off'):f.type==='enum'?v:(+v).toFixed(decs(f));
+function band(f,path){const r=(CLASSES[RS.R.class]||{ranges:{}}).ranges[path];if(!r||f.type==='bool'||f.type==='enum')return'--a:0%;--b:0%';
+  const s=f.hard[1]-f.hard[0],a=(clamp(r[0],f.hard[0],f.hard[1])-f.hard[0])/s*100,b=(clamp(r[1],f.hard[0],f.hard[1])-f.hard[0])/s*100;return'--a:'+a.toFixed(1)+'%;--b:'+b.toFixed(1)+'%'}
+function fieldRow(m,k,f){
+  const path=m+'.'+k,id='f_'+m+'_'+k,v=RS.R[m][k],w=document.createElement('div');
+  w.className='row'+(f.tier==='primary'?' key':'')+(f.gold?' gold':'');w.dataset.path=path;
+  let ctrl;
+  if(f.type==='bool')ctrl='';
+  else if(f.type==='enum')ctrl='<select id="'+id+'">'+f.hard.map(o=>'<option value="'+o+'"'+(o===v?' selected':'')+'>'+esc((f.labels&&f.labels[o])||o)+'</option>').join('')+'</select>';
+  else ctrl='<input type="range" class="nat" id="'+id+'" min="'+f.hard[0]+'" max="'+f.hard[1]+'" step="'+(f.step||1)+'" value="'+v+'" style="'+band(f,path)+'">';
+  w.innerHTML=(f.type==='bool'?'<label class="lab chkl" for="'+id+'"><input type="checkbox" id="'+id+'"'+(v?' checked':'')+'> '+esc(f.label)+'</label>':'<label class="lab" for="'+id+'">'+esc(f.label)+(f.unit?' ('+f.unit+')':'')+'</label>')+
+    '<button type="button" class="prov"></button>'+(f.type==='bool'||f.type==='enum'?'<span></span>':'<output></output>')+ctrl+'<p class="wn" hidden></p>';
+  const el=w.querySelector('#'+id);if(el.type==='range')guardSlider(el);
+  el.addEventListener(el.type==='range'?'input':'change',()=>{(U[m]=U[m]||{})[k]=f.type==='bool'?el.checked:f.type==='enum'?el.value:+el.value;changed(false)});
+  w.querySelector('.prov').addEventListener('click',()=>{if(!U[m]||!(k in U[m]))return;delete U[m][k];if(!Object.keys(U[m]).length)delete U[m];changed(false,true)});
+  return w;
+}
+function renderMods(){
+  const box=$('mods'),open=new Set([...box.querySelectorAll('details.node[open]')].map(d=>d.dataset.m));
+  box.innerHTML='';
+  for(const m in MODULES){
+    const M=MODULES[m],kind=RS.R[m].kind,fs=fieldsOf(m,kind),keys=Object.keys(fs);
+    const d=document.createElement('details');d.className='node';d.dataset.m=m;d.open=open.has(m);
+    d.innerHTML='<summary><span>'+M.label+(M.variant?' <em class="kindtag">'+esc(M.kinds[kind].label)+'</em>':'')+'</span><span class="cnt">'+(keys.length+(M.variant?1:0))+'</span></summary>'+(M.note?'<p class="gnote">'+M.note+'</p>':'');
+    if(M.variant){
+      const w=document.createElement('div');w.className='row kindrow';w.dataset.path=m+'.kind';
+      w.innerHTML='<label class="lab" for="k_'+m+'">Kind</label><button type="button" class="prov"></button><span></span><select id="k_'+m+'">'+Object.entries(M.kinds).map(([k,v])=>'<option value="'+k+'"'+(k===kind?' selected':'')+'>'+esc(v.label)+'</option>').join('')+'</select><p class="wn" hidden></p>';
+      w.querySelector('select').addEventListener('change',e=>{U[m]={kind:e.target.value};changed(true)});
+      w.querySelector('.prov').addEventListener('click',()=>{if(U[m]){delete U[m];changed(true)}});
+      d.appendChild(w);
+      if(!keys.length){const p=document.createElement('p');p.className='gnote';p.textContent='This kind has no settings yet.';d.appendChild(p)}
+    }
+    keys.filter(k=>fs[k].tier==='primary').forEach(k=>d.appendChild(fieldRow(m,k,fs[k])));
+    const fine=keys.filter(k=>fs[k].tier==='detail');
+    if(fine.length){const f=document.createElement('details');f.className='fine';f.innerHTML='<summary><span>Fine detail, good defaults</span><span class="cnt">'+fine.length+'</span></summary>';
+      fine.forEach(k=>f.appendChild(fieldRow(m,k,fs[k])));d.appendChild(f)}
+    box.appendChild(d);
+  }
+}
+/* sync every row with the resolved spec: value, provenance tag, advice */
+function refreshMeta(){
+  const warnBy={},alienBy={};RS.warnings.forEach(w=>warnBy[w.path]=w.msg);RS.alien.forEach(a=>alienBy[a.path]=a.msg);
+  $('mods').querySelectorAll('.row[data-path]').forEach(w=>{
+    const path=w.dataset.path,[m,k]=path.split('.'),layer=RS.prov[path]||'core',tag=w.querySelector('.prov');
+    tag.textContent=LAYER_TXT[layer];tag.className='prov p-'+layer;tag.title=layer==='you'?'Your edit. Click to go back to the inherited value.':'Inherited from '+layer+'.';tag.disabled=layer!=='you';
+    if(k!=='kind'){const f=fieldsOf(m,RS.R[m].kind)[k],v=RS.R[m][k],el=w.querySelector('input,select');
+      if(f){if(el.type==='checkbox')el.checked=v;else if(+el.value!==v&&el.value!==v)el.value=v;const o=w.querySelector('output');if(o)o.textContent=fmt(f,v);
+        if(el.type==='range')el.style.cssText=band(f,path);}}
+    const wn=w.querySelector('.wn'),msg=warnBy[path]||(alienBy[path]&&'Alien trait: '+alienBy[path]);
+    w.classList.toggle('warn',!!warnBy[path]);w.classList.toggle('alien',!warnBy[path]&&!!alienBy[path]);wn.hidden=!msg;wn.textContent=msg||'';
+  });
+  const st=$('status'),cl=CLASSES[RS.R.class]||{},cnt={you:0,species:0,class:0,core:0};Object.values(RS.prov).forEach(l=>cnt[l]++);
+  const spec=byId(P.species),parts=[];
+  if(spec.lineage){const L=spec.lineage,nm=id=>{const s=byId(id);return s?s.name:id};
+    parts.push('<p class="lin">Bred: '+(L.op==='mutate'?'mutation of '+esc(nm(L.parents[0]))+', amount '+esc(L.amount):esc(L.op)+' of '+esc(nm(L.parents[0]))+' × '+esc(nm(L.parents[1]))+(L.op==='blend'?', t '+esc(L.t):''))+'</p>')}
+  if(RS.errors.length)parts.push('<p class="st-err">Invalid, not grown:</p><ul class="st-err">'+RS.errors.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul>');
+  else if(cl.natural)parts.push(RS.warnings.length?'<p class="st-warn">'+RS.warnings.length+' value'+(RS.warnings.length>1?'s':'')+' outside the natural '+esc(cl.label.toLowerCase())+' ranges. That is allowed, as advice. Set the class to Experimental to mark it intentional.</p>':'<p class="st-ok">Valid, and inside the natural '+esc(cl.label.toLowerCase())+' ranges.</p>');
+  else if(RS.R.class==='experimental')parts.push('<p class="st-alien">Experimental: '+(RS.alien.length?RS.alien.length+' alien trait'+(RS.alien.length>1?'s':'')+', outside every natural class.':'no alien traits yet; every value fits some natural class.')+'</p>');
+  else parts.push('<p class="st-ok">Valid. A reference fixture, so natural ranges don’t apply.</p>');
+  if(RS.alien.length)parts.push('<p class="tags">'+RS.alien.map(a=>'<span class="atag">'+esc(a.msg)+'</span>').join('')+'</p>');
+  RS.info.forEach(i=>parts.push('<p class="st-info">'+esc(i)+'</p>'));
+  $('stsum').textContent=RS.errors.length?'invalid':RS.alien.length?RS.alien.length+' alien':RS.warnings.length?RS.warnings.length+' advice':'ok';
+  $('stsum').style.color=RS.errors.length?'var(--cut)':RS.alien.length?'var(--alien)':RS.warnings.length?'var(--warn)':'var(--ok)';
+  if(U.class)cnt.you++;
+  parts.push('<p class="st-count">Values set by you '+cnt.you+(U.class?' (including the class)':'')+' · species '+cnt.species+' · class '+cnt.class+' · core default '+cnt.core+'</p>');
+  st.innerHTML=parts.join('');
+  const out=Object.assign({id:spec.id,name:spec.name},sparse(RS.R));if(spec.lineage)out.lineage=spec.lineage;
+  $('specjson').value=JSON.stringify(out,null,1);
+  $('delbred').hidden=!spec.bred;
+}
+function recompute(){RS=resolve(byId(P.species),U);E=RS.errors.length?null:toEngine(RS.R,P.seed,P.colour)}
+function changed(structural,resetRow){
+  const before=RS.R.class;recompute();
+  if(structural||RS.R.class!==before)renderMods();
+  refreshMeta();schedule();
+}
+function loadSpecies(id){
+  P.species=id;U={};const v=byId(id).view||{};P.colour=v.colour||'bark';$('colour').value=P.colour;
+  $('species').value=id;recompute();fillClass();renderMods();refreshMeta();setView(v.camera||'orbit');schedule();
+}
+
+/* ---------- view controls ---------- */
+const VIEWONLY=new Set(['auto','shadow','persp','showFol','barkMap','sides','review']);
+['showFol','barkMap','review','shadow','auto','sides','persp'].forEach(id=>{const el=$(id),o=$('o_'+id);if(o)o.textContent=String(P[id]);
+  el.addEventListener(el.type==='checkbox'?'change':'input',()=>{P[id]=el.type==='checkbox'?el.checked:+el.value;if(o)o.textContent=String(P[id]);
+    if(id==='sides'){if(RM)RM.setSides(P.sides);if(RC)RC.setSides(P.sides)}dirty=true})});
+$('colour').addEventListener('change',e=>{P.colour=e.target.value;recompute();schedule()});
+$('species').addEventListener('change',e=>loadSpecies(e.target.value));
+$('cls').addEventListener('change',e=>{const sc=byId(P.species).class;if(e.target.value===sc)delete U.class;else U.class=e.target.value;changed(true)});
+$('resetP').onclick=()=>{U={};changed(true)};
+$('seed').addEventListener('change',e=>{P.seed=clamp(Math.round(+e.target.value)||1,1,999);e.target.value=P.seed;recompute();schedule()});
+$('reseed').onclick=()=>{P.seed=1+Math.floor(Math.random()*999);$('seed').value=P.seed;recompute();schedule()};
+$('noiseOff').onclick=()=>{U.noise=Object.assign(U.noise||{},{jitter:0,lenNoise:0,death:0,wobble:0});changed(false)};
+
+/* ---------- camera and views ---------- */
+const VIEWS={front:[0,0.04],side:[Math.PI/2,0.04],top:[0,1.5],orbit:[0.6,0.28]};
+const cam={yaw:0.6,pitch:0.28,zoom:1};
+function setView(k){[cam.yaw,cam.pitch]=VIEWS[k]||VIEWS.orbit;cam.zoom=1;dirty=true}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+
+/* ---------- crossbreeding ---------- */
+const OPS={graft:'Each whole module comes from parent A or B. Variants never mix inside a module, so a baobab trunk can carry pine needles cleanly.',
+  blend:'Numbers mix at t (0 = all A, 1 = all B); lengths and ratios mix geometrically. Kinds and choices follow a seeded coin weighted by t, never an average.',
+  mutate:'Seeded nudges to parent A inside the hard ranges. Kinds and choices flip only rarely.'};
+let OP='graft';const PICK={};Object.keys(MODULES).forEach((m,i)=>PICK[m]=i%2?'B':'A');
+$('opgraft').innerHTML=Object.keys(MODULES).map(m=>'<div class="gp"><span>'+MODULES[m].label+'</span><span class="ab" role="group" aria-label="'+MODULES[m].label+' from">'+
+  ['A','B'].map(x=>'<button type="button" data-m="'+m+'" data-x="'+x+'" aria-pressed="'+(PICK[m]===x)+'">'+x+'</button>').join('')+'</span></div>').join('');
+$('opgraft').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;PICK[b.dataset.m]=b.dataset.x;
+  b.parentNode.querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',String(q===b)))});
+function setOp(op){OP=op;$('opgraft').hidden=op!=='graft';$('opblend').hidden=op!=='blend';$('opmut').hidden=op!=='mutate';$('pbwrap').hidden=op==='mutate';$('opnote').textContent=OPS[op];
+  document.querySelectorAll('input[name=op]').forEach(r=>r.checked=r.value===op)}
+document.querySelectorAll('input[name=op]').forEach(r=>r.addEventListener('change',()=>setOp(r.value)));
+['bt','bm'].forEach(id=>{const el=$(id),o=$('o_'+id);guardSlider(el);const f=()=>o.textContent=(+el.value).toFixed(2);f();el.addEventListener('input',f)});
+function fillParents(){
+  const opts='<option value="@current">Current, with your edits</option>'+LIB.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');
+  const a=$('pa').value||'@current',b=$('pb').value||'maple';$('pa').innerHTML=opts;$('pb').innerHTML=opts;$('pa').value=a;$('pb').value=byId(b)||b==='@current'?b:'maple';
+}
+function parentR(sel){const v=$(sel).value;if(v==='@current'){const s=byId(P.species);return Object.assign({},RS.R,{id:s.id+(Object.keys(U).length?'*':''),name:s.name+(Object.keys(U).length?' (edited)':'')})}
+  const r=resolve(byId(v));return Object.assign(r.R,{id:v,name:byId(v).name})}
+const short=s=>s.length>30?s.slice(0,29)+'…':s;
+$('breedBtn').onclick=()=>{
+  if(RS.errors.length&&($('pa').value==='@current'||$('pb').value==='@current')){$('breedstat').textContent='The current species is invalid, so it can’t be a parent.';return}
+  const A=parentR('pa'),B=OP==='mutate'?null:parentR('pb'),seed=clamp(Math.round(+$('bseed').value)||1,1,9999),id='bred-'+Date.now().toString(36);
+  let child;
+  if(OP==='graft')child=graft(A,B,Object.assign({},PICK),{id,name:short(A.name)+' ⟂ '+short(B.name)});
+  else if(OP==='blend'){const t=+$('bt').value;child=blend(A,B,t,seed,{id,name:short(A.name)+' × '+short(B.name)+' @'+t.toFixed(2)})}
+  else{const a=+$('bm').value;child=mutate(A,a,seed,{id,name:short(A.name)+', mutant '+seed})}
+  child.bred=true;
+  const pv=byId(A.id.replace(/\*$/,''));if(pv&&pv.view)child.view=Object.assign({},pv.view);
+  LIB.push(child);saveBred();fillSpecies();fillParents();loadSpecies(id);$('bseed').value=seed+1;
+  $('breedstat').textContent='Bred as '+(CLASSES[child.class]||{}).label+'. Breed seed '+seed+'; the next one is ready.';
+};
+$('copyspec').onclick=async()=>{const t=$('specjson');try{await navigator.clipboard.writeText(t.value);$('specstat').textContent='Copied.'}catch(e){t.select();$('specstat').textContent='Copy blocked here; the text is selected.'}};
+$('delbred').onclick=()=>{const i=LIB.findIndex(s=>s.id===P.species);if(i<0||!LIB[i].bred)return;LIB.splice(i,1);saveBred();fillSpecies();fillParents();loadSpecies('pine')};
+
+
+/* ---------- colours ---------- */
+const cv=$('cv'),ci=$('ci');
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const theme=()=>isDark()?{bg:[0.05,0.075,0.063],ground:[0.09,0.125,0.106],shadow:[0,0,0,0.45],hl:[1,0.45,0.65],sky:[0.62,0.68,0.75],gnd:[0.3,0.27,0.24]}
+  :{bg:[0.957,0.957,0.933],ground:[0.9,0.895,0.86],shadow:[0.15,0.15,0.08,0.17],hl:[0.82,0.16,0.4],sky:[0.78,0.82,0.86],gnd:[0.42,0.37,0.31]};
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+const ORD=['#d9c36a','#93c06c','#3fa08d','#2f7395','#5a4ca0','#9a3a6c','#c4553a','#7a5a2a'].map(hex);
+/* bark: thick old wood dark and plated, young shoots a lighter orange-brown */
+const TONE={pine:{old:[0.15,0.10,0.075],young:[0.42,0.27,0.16]},grey:{old:[0.33,0.31,0.28],young:[0.45,0.33,0.24]},
+  birch:{old:[0.88,0.87,0.83],young:[0.40,0.24,0.17]},oak:{old:[0.30,0.27,0.23],young:[0.42,0.33,0.24]},beech:{old:[0.56,0.56,0.54],young:[0.45,0.38,0.30]},
+  cherry:{old:[0.36,0.17,0.13],young:[0.45,0.25,0.18]},plane:{old:[0.60,0.58,0.48],young:[0.45,0.38,0.28]}};
+const KIND_IDX={pine:0,grey:1,birch:2,oak:3,beech:4,cherry:5,plane:6};
+function barkColour(s,D){
+  if(P.colour==='gen'){const t=Math.min(1,s.gen/D);return hsl(20+t*24,88-t*30,48+t*38)}
+  if(P.colour==='order')return ORD[Math.min(ORD.length-1,s.o-1)];
+  const t=clamp(s.ra/(GE.baseR*0.3),0,1),tn=TONE[GE.bark]||TONE.pine;return lerp3(tn.young,tn.old,Math.sqrt(t));
+}
+const barkTex=s=>P.colour!=='bark'?0.12:clamp((s.ra-0.25)/1.15,0,1)*(GE.bark==='grey'?0.5:1);
+
+/* ---------- model, cut and readout ---------- */
+let RM=null,RC=null,glErr='';
+try{RM=makeRenderer(cv);RC=makeRenderer(ci)}catch(e){glErr=String(e.message||e)}
+if(!RM){$('e_cv').hidden=false;$('e_cv').textContent='This browser could not start WebGL 2, so the tree cannot be drawn here.'+(glErr?' ('+glErr+')':'')}
+let model=null,whole=null,cutS=null,pending=false,dirty=true,GE=null;   /* GE: the last valid engine set, used for drawing */
+const cutEl=$('cut');guardSlider(cutEl);
+const f2=v=>isFinite(v)?v.toFixed(2):'n/a',fa=v=>isFinite(v)?v.toFixed(1)+'°':'n/a';
+function updateCut(){
+  const n=model.primaries.length;cutEl.max=n;P.cut=Math.min(P.cut,n);cutEl.value=P.cut;
+  if(!P.cutOn){cutS=null;$('o_cut').textContent='off'}   /* locked: nothing is cut, measured or drawn */
+  else if(P.cut>0){const nd=model.primaries[P.cut-1];cutS=cutScene(model,nd.id);
+    $('o_cut').textContent=P.cut+' of '+n;
+    $('cutcap').textContent='Primary '+P.cut+' of '+n+', leaving the leader at generation '+nd.gen+', '+nd.p0[1].toFixed(0)+' cm up. Stood upright and shown ×'+(model.R/cutS.R).toFixed(1)+' larger than on the tree. Generation colours restart at the cut.';}
+  else{cutS=null;$('o_cut').textContent='none';$('cutcap').textContent='No branch cut.';}
+  $('e_ci').hidden=!!cutS||!RC||!P.cutOn;if(!cutS)$('e_ci').textContent='Move the slider to cut a branch.';
+  if(RC)RC.upload(cutS,barkColour,barkTex);if(RM)RM.setHl(cutS?cutS.set:null);
+  const a=whole,b=cutS&&cutS.st,rows=[['Bifurcation ratio',a.Rb,b&&b.Rb,f2],['Length ratio',a.RL,b&&b.RL,f2],['Mean fork angle',a.angM,b&&b.angM,fa],
+    ['Fork angle spread (sd)',a.angS,b&&b.angS,fa],['Tip depth spread (sd, generations)',a.tipS,b&&b.tipS,f2],['Strahler orders',a.Om,b&&b.Om,v=>v==null?'n/a':String(v)],['Branch segments',a.n,b&&b.n,v=>v==null?'n/a':v.toLocaleString()]];
+  $('mt').innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[3](r[1])+'</td><td class="c">'+(b?r[3](r[2]):'–')+'</td></tr>').join('');
+  $('verdict').textContent=P.cutOn?verdict(a,b):'Cutting is off. Turn it on below the tree to compare a primary branch with the whole tree.';dirty=true;
+}
+$('cutOn').addEventListener('change',e=>{P.cutOn=e.target.checked;$('cutcard').classList.toggle('locked',!P.cutOn);cutEl.disabled=!P.cutOn;if(model)updateCut()});
+cutEl.disabled=true;
+function readout(){
+  const M=model,nn=M.fol.filter(f=>f.k===0).length,nl=M.fol.filter(f=>f.k===1).length;
+  const f=[['Tips',whole.tips.toLocaleString()],[E.foliage==='mixed'?'Needles + leaves':E.foliage==='needles'?'Needles':'Leaves',E.foliage==='mixed'?nn.toLocaleString()+' + '+nl.toLocaleString():(E.foliage==='needles'?nn:nl).toLocaleString()],['Dead buds',M.dead.toLocaleString()],['Pruned stubs',M.pruned.toLocaleString()],['Tree height',(M.top-M.gy).toFixed(0)+' cm'],
+    ['Leader radius ratio',M.leadR.toFixed(3)],['Side radius ratio',M.sR.toFixed(3)],['Primary branches',String(M.primaries.length)],['Capped at 24,000',M.capped?'yes, lower generations':'no']];
+  $('facts').innerHTML=f.map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('');
+  const out=[{id:0,parent:-1,kind:'trunk',pos:[0,0,0],r:+M.nodes[0].r0.toFixed(2),gen:0,order:M.nodes[0].ord}],r2=v=>Math.round(v*100)/100;
+  M.nodes.forEach(n=>out.push({id:n.id+1,parent:n.parent+1,kind:n.main?'trunk':n.tip?'twig':'branch',pos:n.p1.map(r2),r:r2(n.r1),gen:n.gen,order:n.ord,years:n.tage}));
+  $('json').value=JSON.stringify({units:'cm',up:'y',nodes:out});
+}
+$('copyjson').onclick=async()=>{const ta=$('json'),st=$('copystat');ta.hidden=false;ta.select();
+  try{await navigator.clipboard.writeText(ta.value);st.textContent='Copied '+(model.nodes.length+1).toLocaleString()+' nodes.'}catch(e){st.textContent='Copy blocked here. Select the text below and copy it.'}};
+cutEl.addEventListener('input',()=>{P.cut=+cutEl.value;updateCut()});
+function rebuild(){pending=false;if(!E){dirty=true;return}GE=E;model=build(E);whole=stats(model,0);if(RM)RM.upload(model,barkColour,barkTex);updateCut();readout();dirty=true}
+function schedule(){if(!pending){pending=true;requestAnimationFrame(rebuild)}}
+
+/* ---------- interaction ---------- */
+let lx=0,ly=0,sx=0,sy=0,armed=false,dragging=false,ptype='mouse',wheelOn=false;
+cv.addEventListener('pointerdown',e=>{ptype=e.pointerType;lx=sx=e.clientX;ly=sy=e.clientY;armed=true;dragging=ptype==='mouse';if(dragging){cv.setPointerCapture(e.pointerId);cv.classList.add('drag');wheelOn=true}});
+cv.addEventListener('pointermove',e=>{if(!armed)return;
+  if(!dragging){const dx=Math.abs(e.clientX-sx),dy=Math.abs(e.clientY-sy);if(dy>8&&dy>dx){armed=false;return}
+    if(dx>12&&dx>dy*1.5){dragging=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}cv.classList.add('drag');lx=e.clientX;ly=e.clientY}return}
+  cam.yaw-=(e.clientX-lx)*0.008;if(ptype==='mouse')cam.pitch=clamp(cam.pitch+(e.clientY-ly)*0.008,-1.5,1.5);lx=e.clientX;ly=e.clientY;dirty=true});
+const endDrag=()=>{dragging=false;armed=false;cv.classList.remove('drag')};
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);cv.addEventListener('pointerleave',()=>{wheelOn=false});
+cv.addEventListener('wheel',e=>{if(!(e.ctrlKey||wheelOn))return;e.preventDefault();cam.zoom=clamp(cam.zoom*Math.exp(-e.deltaY*0.0012),0.4,6);dirty=true},{passive:false});
+cv.addEventListener('keydown',e=>{const k={ArrowLeft:[0.1,0],ArrowRight:[-0.1,0],ArrowUp:[0,-0.1],ArrowDown:[0,0.1]}[e.key];if(k){e.preventDefault();cam.yaw+=k[0];cam.pitch=clamp(cam.pitch+k[1],-1.5,1.5);dirty=true}});
+$('zin').onclick=()=>{cam.zoom=clamp(cam.zoom*1.25,0.4,6);dirty=true};$('zout').onclick=()=>{cam.zoom=clamp(cam.zoom/1.25,0.4,6);dirty=true};
+if(matchMedia('(pointer:coarse)').matches)$('hint').textContent='swipe sideways to orbit';
+const redraw=()=>{dirty=true};
+const ro=new ResizeObserver(redraw);ro.observe(cv);ro.observe(ci);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redraw);
+const mo=new MutationObserver(redraw);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+(function loop(){
+  if(P.auto&&!dragging&&!document.hidden){cam.yaw+=0.004;dirty=true}
+  if(dirty&&model){dirty=false;const th=theme(),o={persp:P.persp,shadow:P.shadow,foliage:P.showFol,barkMap:P.barkMap,review:P.review,domes:GE.domes,barkKind:KIND_IDX[GE.bark]||0};
+    if(RM)RM.draw(cam,th,o);if(RC&&P.cutOn)RC.draw({yaw:cam.yaw,pitch:cam.pitch,zoom:1},th,o);}
+  requestAnimationFrame(loop);
+})();
+fillSpecies();fillParents();setOp('graft');loadSpecies(P.species);rebuild();
+}
+</script>
+</body>
+</html>
