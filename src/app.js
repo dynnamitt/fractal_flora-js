@@ -1,6 +1,5 @@
 {
 const $=id=>document.getElementById(id);
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function guardSlider(el){                     /* touch: a slider moves only on a sideways drag, so the page can scroll */
   let g=null;
   el.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;g={v0:el.value,x:e.clientX,y:e.clientY,ok:false}},true);
@@ -66,7 +65,7 @@ function fieldRow(m,k,f){
     '<button type="button" class="prov"></button>'+(f.type==='bool'||f.type==='enum'?'<span></span>':'<output></output>')+ctrl+'<p class="wn" hidden></p>';
   const el=w.querySelector('#'+id);if(el.type==='range')guardSlider(el);
   el.addEventListener(el.type==='range'?'input':'change',()=>{(U[m]=U[m]||{})[k]=f.type==='bool'?el.checked:f.type==='enum'?el.value:+el.value;changed(false)});
-  w.querySelector('.prov').addEventListener('click',()=>{if(!U[m]||!(k in U[m]))return;delete U[m][k];if(!Object.keys(U[m]).length)delete U[m];changed(false,true)});
+  w.querySelector('.prov').addEventListener('click',()=>{if(!U[m]||!(k in U[m]))return;delete U[m][k];if(!Object.keys(U[m]).length)delete U[m];changed(false)});
   return w;
 }
 function renderMods(){
@@ -123,7 +122,7 @@ function refreshMeta(){
   $('delbred').hidden=!spec.bred;
 }
 function recompute(){RS=resolve(byId(P.species),U);E=RS.errors.length?null:toEngine(RS.R,P.seed,P.colour)}
-function changed(structural,resetRow){
+function changed(structural){
   const before=RS.R.class;recompute();
   if(structural||RS.R.class!==before)renderMods();
   refreshMeta();schedule();
@@ -134,7 +133,6 @@ function loadSpecies(id){
 }
 
 /* ---------- view controls ---------- */
-const VIEWONLY=new Set(['auto','shadow','persp','showFol','barkMap','sides','review']);
 ['showFol','barkMap','review','shadow','auto','sides','persp'].forEach(id=>{const el=$(id),o=$('o_'+id);if(o)o.textContent=String(P[id]);
   el.addEventListener(el.type==='checkbox'?'change':'input',()=>{P[id]=el.type==='checkbox'?el.checked:+el.value;if(o)o.textContent=String(P[id]);
     if(id==='sides'&&RM)RM.setSides(P.sides);dirty=true})});
@@ -217,7 +215,7 @@ if(!RM){$('e_cv').hidden=false;$('e_cv').textContent='This browser could not sta
 let model=null,pending=false,dirty=true,GE=null;   /* GE: the last valid engine set, used for drawing */
 function readout(){
   const M=model,nn=M.fol.filter(f=>f.k===0).length,nl=M.fol.filter(f=>f.k===1).length;
-  const f=[['Tips',M.nodes.filter(n=>n.tip).length.toLocaleString()],[E.foliage==='mixed'?'Needles + leaves':E.foliage==='needles'?'Needles':'Leaves',E.foliage==='mixed'?nn.toLocaleString()+' + '+nl.toLocaleString():(E.foliage==='needles'?nn:nl).toLocaleString()],['Dead buds',M.dead.toLocaleString()],['Pruned stubs',M.pruned.toLocaleString()],['Tree height',(M.top-M.gy).toFixed(0)+' cm'],
+  const f=[['Tips',M.nodes.filter(n=>n.tip).length.toLocaleString()],{mixed:['Needles + leaves',nn.toLocaleString()+' + '+nl.toLocaleString()],needles:['Needles',nn.toLocaleString()],leaves:['Leaves',nl.toLocaleString()]}[E.foliage]||['Foliage','none'],['Dead buds',M.dead.toLocaleString()],['Pruned stubs',M.pruned.toLocaleString()],['Tree height',(M.top-M.gy).toFixed(0)+' cm'],
     ['Leader radius ratio',M.leadR.toFixed(3)],['Side radius ratio',M.sR.toFixed(3)],['Capped at 24,000',M.capped?'yes, lower generations':'no']];
   $('facts').innerHTML=f.map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('');
   const out=[{id:0,parent:-1,kind:'trunk',pos:[0,0,0],r:+M.nodes[0].r0.toFixed(2),gen:0,order:M.nodes[0].ord}],r2=v=>Math.round(v*100)/100;
@@ -252,5 +250,5 @@ const mo=new MutationObserver(redraw);mo.observe(document.documentElement,{attri
     if(RM)RM.draw(cam,th,o);}
   requestAnimationFrame(loop);
 })();
-fillSpecies();fillParents();setOp('graft');loadSpecies(P.species);rebuild();
+fillSpecies();fillParents();setOp('graft');loadSpecies(P.species);
 }
