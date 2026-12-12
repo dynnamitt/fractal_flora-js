@@ -1,8 +1,9 @@
+const MAXN=24000,MAXF=160000;   /* hard caps: nodes in build, foliage cards in foliage */
 /* With K children, K-1 side branches share the parent's area with the leader. If they take too much, the leader
    starves and the tree stops growing, so the side ratio is capped so the leader keeps LEAD_MIN of the radius. */
 const LEAD_MIN=0.4,sideMax=K=>Math.sqrt((1-LEAD_MIN*LEAD_MIN)/(K-1));
 function build(P){
-  const D=Math.max(1,P.depth|0),K=P.kids|0,planar=P.phyllo==='planar',MAXN=24000;
+  const D=Math.max(1,P.depth|0),K=P.kids|0,planar=P.phyllo==='planar';
   const sR=Math.min(P.radSide,sideMax(K)),leadR=Math.sqrt(1-(K-1)*sR*sR);   /* Leonardo: sum of r^2 kept; the leader never drops below LEAD_MIN */
   const KIDS=K===2?[{lead:true,s:-P.deflect,phi:0,rr:leadR,lr:P.lenLead},{lead:false,s:1,phi:0,rr:sR,lr:P.lenSide}]
     :[{lead:true,s:0,phi:0,rr:leadR,lr:P.lenLead}].concat(Array.from({length:K-1},(_,c)=>({lead:false,s:1,phi:2*Math.PI*c/(K-1),rr:sR,lr:P.lenSide})));
@@ -63,7 +64,7 @@ function build(P){
    k: 0 needle, 1 leaf, 2 bud. */
 const NEEDLE_YEARS=[[0.52,0.62,0.22],[0.16,0.31,0.14],[0.11,0.24,0.13],[0.10,0.21,0.13],[0.09,0.19,0.12]];
 function foliage(M,P){
-  const F=[],planar=P.phyllo==='planar',mode=P.colour,MAXF=160000,cream=j=>hsl(44,70,92-j*14);
+  const F=[],planar=P.phyllo==='planar',mode=P.colour,cream=j=>hsl(44,70,92-j*14);
   for(const nd of M.nodes){
     if(F.length>=MAXF)break;
     if(nd.stub)continue;   /* dead stubs carry no foliage */

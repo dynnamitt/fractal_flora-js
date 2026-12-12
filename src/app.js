@@ -216,7 +216,7 @@ let model=null,pending=false,dirty=true,GE=null;   /* GE: the last valid engine 
 function readout(){
   const M=model,nn=M.fol.filter(f=>f.k===0).length,nl=M.fol.filter(f=>f.k===1).length;
   const f=[['Tips',M.nodes.filter(n=>n.tip).length.toLocaleString()],{mixed:['Needles + leaves',nn.toLocaleString()+' + '+nl.toLocaleString()],needles:['Needles',nn.toLocaleString()],leaves:['Leaves',nl.toLocaleString()]}[E.foliage]||['Foliage','none'],['Dead buds',M.dead.toLocaleString()],['Pruned stubs',M.pruned.toLocaleString()],['Tree height',(M.top-M.gy).toFixed(0)+' cm'],
-    ['Leader radius ratio',M.leadR.toFixed(3)],['Side radius ratio',M.sR.toFixed(3)],['Capped at 24,000',M.capped?'yes, lower generations':'no']];
+    ['Leader radius ratio',M.leadR.toFixed(3)],['Side radius ratio',M.sR.toFixed(3)],['Capped at '+MAXN.toLocaleString(),M.capped?'yes, lower generations':'no']];
   $('facts').innerHTML=f.map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('');
   const out=[{id:0,parent:-1,kind:'trunk',pos:[0,0,0],r:+M.nodes[0].r0.toFixed(2),gen:0,order:M.nodes[0].ord}],r2=v=>Math.round(v*100)/100;
   M.nodes.forEach(n=>out.push({id:n.id+1,parent:n.parent+1,kind:n.main?'trunk':n.tip?'twig':'branch',pos:n.p1.map(r2),r:r2(n.r1),gen:n.gen,order:n.ord,years:n.tage}));
