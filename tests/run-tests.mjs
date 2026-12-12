@@ -1,17 +1,20 @@
 // Fractal Growth Lab: Node tests for the tree model and the species schema.
 // Usage: node tests/run-tests.mjs
-// It loads only the pure core files in src/core (same order as index.html), so no browser or GPU is needed.
+// It loads only the src/core scripts listed in index.html, in that order, so no browser or GPU is needed.
 import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const CORE = ['math', 'tree', 'measure', 'schema', 'breed', 'species'];
-const pure = CORE.map(f => fs.readFileSync(path.join(here, '..', 'src', 'core', f + '.js'), 'utf8')).join('\n');
+const root = path.join(here, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const CORE = [...html.matchAll(/<script src="(src\/core\/[^"]+)"/g)].map(m => m[1]);
 const ctx = {};
 vm.createContext(ctx);
-vm.runInContext(pure + ';this.api={build,stats,resolve,toEngine,grow,graft,blend,mutate,SPECIES,MODULES,LEAD_MIN};', ctx);
+// one script per file, as the browser runs them, so errors name the real file and line
+CORE.forEach(f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f }));
+ctx.api = vm.runInContext('({build,stats,resolve,toEngine,grow,graft,blend,mutate,SPECIES,MODULES,LEAD_MIN})', ctx);
 const { build, stats, resolve, toEngine, graft, blend, mutate, SPECIES, MODULES, LEAD_MIN } = ctx.api;
 
 let pass = 0, fail = 0;

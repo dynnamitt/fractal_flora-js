@@ -1,4 +1,3 @@
-/* ---------- WebGL renderer: instanced bark tubes and instanced foliage ribbons ---------- */
 const BARK_VS=`#version 300 es
 layout(location=0) in vec2 aR;
 layout(location=1) in vec3 iA;layout(location=2) in vec3 iB;layout(location=3) in vec2 iR;layout(location=4) in vec3 iC;layout(location=5) in vec2 iS;layout(location=6) in float iX;layout(location=7) in float iH;
