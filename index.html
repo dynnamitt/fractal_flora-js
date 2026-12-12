@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fractal Growth Lab</title>
+<meta name="claude:search" content="An interactive 3D WebGL lab that grows a tree from one recursive branching rule, adds world-space gravity and light, and layers seeded natural noise on top. Drag to orbit the tree with plated pine bark and instanced pine needle bundles or broad leaves, move sliders for fork angles, ratios, needle years and noise, and cut off any primary branch to measure it against the whole tree. Pick a species from conifer, broadleaf, herb or experimental alien classes, see where each value comes from, and crossbreed two species by graft, blend or mutation. A calm instrument panel, similar to an L-system or fractal tree generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+
+<main class="app">
+  <div class="top">
+    <h1>Fractal Growth Lab</h1>
+    <p>One branch rule, applied at every scale in 3D. Relative rules make the tree self-similar; gravity, light and seeded noise make it look grown. Needles live only on the youngest shoots. Cut off any primary branch to test whether it is a mini tree.</p>
+  </div>
+
+  <aside class="controls" id="controls" aria-label="Parameters"></aside>
+
+  <div>
+    <section class="card">
+      <header><b>Tree</b><span id="hint">drag to orbit, click then scroll to zoom</span>
+        <span class="tools"><button data-v="front">Front</button><button data-v="side">Side</button><button data-v="top">Top</button><button data-v="orbit">3/4</button><button id="zout" aria-label="Zoom out">−</button><button id="zin" aria-label="Zoom in">+</button></span></header>
+      <div class="stage"><canvas id="cv" tabindex="0" aria-label="Orbitable 3D tree rendered with WebGL"></canvas><div class="empty" id="e_cv" hidden></div><button type="button" id="reseed" class="onstage">New seed</button><div class="gutter" aria-hidden="true">scroll here</div></div>
+      <div class="cardfoot"><label class="tog sw" for="cutOn"><input type="checkbox" id="cutOn"><span>Cutting: test a primary branch as a mini tree</span></label></div>
+    </section>
+
+    <div class="lower">
+      <section class="card cutcard locked" id="cutcard">
+        <header><b>The cutting</b><span class="lockmsg">Locked. Turn on Cutting below the tree.</span><label class="cutbar" for="cut"><span>Primary branch</span><input type="range" id="cut" min="0" max="1" step="1" value="2"><output id="o_cut"></output></label></header>
+        <div class="stage"><canvas id="ci" aria-label="The cut branch stood upright and scaled to fill the view"></canvas><div class="empty" id="e_ci" hidden></div><div class="gutter" aria-hidden="true">scroll here</div></div>
+        <p class="cap" id="cutcap"></p>
+      </section>
+
+      <section class="card">
+        <header><b>Is it a mini tree?</b><span>Horton–Strahler measures</span></header>
+        <p class="verdict" id="verdict" role="status"></p>
+        <table>
+          <thead><tr><th>Measure</th><th>Whole tree</th><th>Cut branch</th></tr></thead>
+          <tbody id="mt"></tbody>
+        </table>
+        <p class="note">Bifurcation ratio: how many branches of each order there are per branch of the next order up. Length ratio: how much longer each order is than the one below it. A branch is a statistical mini tree when these match the whole tree. It is an exact copy only when both spreads are zero too.</p>
+        <div class="facts" id="facts"></div>
+        <div class="btns" style="margin:0 12px 12px"><button id="copyjson">Copy skeleton JSON</button><span id="copystat" class="note" style="align-self:center;margin:0"></span></div>
+        <textarea id="json" readonly hidden aria-label="Skeleton JSON"></textarea>
+      </section>
+    </div>
+
+    <section class="card breed">
+      <header><b>Crossbreed</b><span>Every operator works on two valid parents, so the child is valid by construction</span></header>
+      <div class="bgrid">
+        <div class="bcol">
+          <div class="pp"><div class="sel"><label for="pa">Parent A</label><select id="pa"></select></div><div class="sel" id="pbwrap"><label for="pb">Parent B</label><select id="pb"></select></div></div>
+          <div class="seg" role="radiogroup" aria-label="Operator"><label><input type="radio" name="op" value="graft" checked> Graft</label><label><input type="radio" name="op" value="blend"> Blend</label><label><input type="radio" name="op" value="mutate"> Mutate A</label></div>
+          <div id="opgraft" class="gpick"></div>
+          <div id="opblend" hidden><div class="row"><label class="lab" for="bt">Mix t (0 = A, 1 = B)</label><output id="o_bt"></output><input type="range" id="bt" min="0" max="1" step="0.01" value="0.5"></div></div>
+          <div id="opmut" hidden><div class="row"><label class="lab" for="bm">Mutation amount</label><output id="o_bm"></output><input type="range" id="bm" min="0" max="1" step="0.01" value="0.4"></div></div>
+          <p class="note" id="opnote"></p>
+          <div class="btns"><button id="breedBtn" class="primary">Breed and grow</button><label class="seedl" for="bseed">Breed seed <input type="number" id="bseed" min="1" max="9999" value="1"></label></div>
+          <p class="note" id="breedstat" role="status"></p>
+          <p class="note">The child keeps its parents’ class only when both parents share it and it stays inside that class’s natural ranges; otherwise it becomes Experimental. Bred species are kept in this browser.</p>
+        </div>
+        <div class="bcol">
+          <p class="lbl">The current species with your edits, as a sparse spec: only what differs from the core and class defaults.</p>
+          <textarea id="specjson" readonly aria-label="Species spec JSON"></textarea>
+          <div class="btns"><button id="copyspec">Copy spec JSON</button><button id="delbred" hidden>Remove this bred species</button><span id="specstat" class="note"></span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script src="src/core/math.js"></script>
+<script src="src/core/tree.js"></script>
+<script src="src/core/measure.js"></script>
+<script src="src/core/schema.js"></script>
+<script src="src/core/breed.js"></script>
+<script src="src/core/species.js"></script>
+<script src="src/render/shaders.js"></script>
+<script src="src/render/renderer.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
