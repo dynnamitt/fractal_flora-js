@@ -1,4 +1,4 @@
-# Fractal Growth Lab
+# Fractal Growing trees
 
 ![Bare wood, one tree per flora class: conifer, broadleaf, shrub, herb, experimental](docs/logo.png)
 
